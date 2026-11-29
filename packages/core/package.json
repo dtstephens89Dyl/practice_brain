@@ -1,0 +1,16 @@
+{
+  "name": "@practice-brain/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure TypeScript practice logic: types, session generator, logging rules, progress maths. No React, Dexie or DOM.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
+    "test": "vitest run"
+  }
+}

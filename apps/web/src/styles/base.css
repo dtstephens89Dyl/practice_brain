@@ -1,0 +1,15 @@
+/* Minimal reset for the scaffold. Design tokens and themes arrive in FND-3 (styles/tokens.css). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.home {
+  padding: 48px;
+}
