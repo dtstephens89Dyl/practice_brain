@@ -1,0 +1,174 @@
+# Architecture
+
+_Approved stack, 2026-11-29. Change it only with Dylan's agreement, and record the change here._
+
+## Stack
+
+| Concern | Choice | Why |
+| --- | --- | --- |
+| Language | TypeScript (strict) everywhere | One language for web, core logic and a later mobile app. Types guard the session maths. |
+| Web app | React + Vite, installable PWA (`vite-plugin-pwa`) | Fast, simple, opens full screen and works offline. React skills carry over to React Native. |
+| Shared logic | `packages/core`, plain TypeScript, no UI and no browser APIs | The library model, session generator and progress maths are reused unchanged by a future Expo app. |
+| Storage | IndexedDB through Dexie, behind one repository module | Local-first, no server, no login. Supabase can replace or sync it later. |
+| Styling | Hand-written CSS with CSS variables for design tokens | Paper texture, ruled lines and two themes render faithfully. Tokens map to React Native styles later. |
+| Notation | alphaTab (fallback: VexFlow) | Notation + tab, Guitar Pro / MusicXML import, alphaTex, playback with tempo and cursor. |
+| Tests | Vitest (+ React Testing Library) for unit and component tests, Playwright for end-to-end | The generator is the heart of the app and gets the most tests. |
+| Hosting | Vercel or Netlify, free tier | Static site, no backend. |
+| Later | Expo (React Native) for mobile; Supabase for accounts, Postgres and file storage | Not built in the MVP. |
+
+Not used: Next.js, any backend server, Tailwind or other utility CSS frameworks.
+
+## Repository layout
+
+```
+practice_brain/
+├─ CLAUDE.md                 # read first by every coding session
+├─ docs/                     # product brief, design bible, architecture, user stories
+├─ packages/
+│  └─ core/                  # plain TS: types, generator, rules, KPIs. No React, no Dexie, no DOM.
+│     ├─ src/
+│     └─ test/
+└─ apps/
+   └─ web/                   # React + Vite PWA
+      ├─ src/
+      │  ├─ data/            # the repository module (Dexie). The ONLY code that touches IndexedDB.
+      │  ├─ screens/         # Home, Library, ItemEditor, SessionSetup, Session, WrapUp
+      │  ├─ components/      # design-bible components (ItemSheet, StatusChip, Timer, ActionKey…)
+      │  ├─ notation/        # alphaTab wrapper
+      │  └─ styles/          # tokens.css, themes, fonts
+      └─ e2e/                # Playwright specs
+```
+
+Use npm workspaces. `apps/web` depends on `@practice-brain/core`.
+
+## Backend-ready rules (non-negotiable)
+
+1. **One storage layer.** Screens and hooks call the repository interface (`ItemRepository`, `SessionRepository`), never Dexie or IndexedDB directly. A Supabase version later is a second implementation of the same interface.
+2. **Server-ready IDs and timestamps.** Every record has `id` (UUID v4 from `crypto.randomUUID()`), `createdAt` and `updatedAt` (ISO 8601 UTC strings). Every write sets `updatedAt`. Deletes are soft: set `deletedAt`, and repositories hide deleted records by default.
+3. **Simple tables.** Three tables (`items`, `sessions`, `sessionEntries`) that map one to one onto Postgres. No nested arrays of records; plain arrays of strings (keys, tags) are fine. Score files are stored as blobs in a separate `scoreFiles` table keyed by item id, ready to move to Supabase Storage.
+
+Later sync rule: last write wins, compared on `updatedAt`.
+
+## Data model
+
+Types live in `packages/core/src/model.ts`.
+
+```ts
+type UUID = string;
+type ISODate = string; // ISO 8601 UTC
+
+type ItemType = 'scale' | 'song' | 'lick' | 'exercise';
+type ItemStatus = 'known' | 'learning';
+
+interface Item {
+  id: UUID;
+  name: string;              // "A Dorian, position 5"
+  type: ItemType;
+  status: ItemStatus;
+  keys: string[];            // keys this item is practised in, e.g. ["A", "D", "G"]; may be empty
+  currentKey?: string;       // key for the next session; one of keys when keys is non-empty
+  tempo?: number;            // current working bpm, 20–400
+  targetTempo?: number;      // goal bpm; expected for Learning items
+  tags: string[];            // technique tags, e.g. ["alt picking"]
+  lastNote?: string;         // latest pencil note, ≤ 60 chars
+  score?: ScoreRef;          // optional notation attachment
+  lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
+  statusChangedAt?: ISODate; // when status last changed (for Learning → Known KPI)
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  deletedAt?: ISODate;
+}
+
+type ScoreRef =
+  | { kind: 'alphatex'; source: string }
+  | { kind: 'file'; fileId: UUID; fileName: string; format: 'gp' | 'gpx' | 'gp5' | 'musicxml' }
+  | { kind: 'generated-scale'; scale: string; key: string; position: number };
+
+type SessionMode = 'just-play' | 'practice' | 'challenge';
+type SessionStatus = 'in-progress' | 'completed' | 'abandoned';
+
+interface Session {
+  id: UUID;
+  mode: SessionMode;
+  lengthMinutes: 15 | 30 | 45 | 60;
+  seed: number;              // RNG seed used to build the list (reproducible)
+  status: SessionStatus;
+  startedAt: ISODate;
+  endedAt?: ISODate;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  deletedAt?: ISODate;
+}
+
+type Outcome = 'nailed' | 'done' | 'struggled' | 'skipped';
+
+interface SessionEntry {
+  id: UUID;
+  sessionId: UUID;
+  itemId: UUID;
+  position: number;          // 0-based order in the session
+  plannedSeconds: number;
+  actualSeconds?: number;    // includes overtime
+  outcome?: Outcome;         // undefined until logged
+  key?: string;              // key played
+  tempoStart?: number;       // item tempo when the entry began
+  tempoEnd?: number;         // tempo after nudges
+  note?: string;             // pencil note written during this entry
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  deletedAt?: ISODate;
+}
+```
+
+## Session generator spec
+
+Lives in `packages/core/src/generator.ts` as a pure function. All randomness comes from a seeded RNG passed in, and "now" is passed in, so tests are deterministic.
+
+```ts
+generateSession(input: {
+  items: Item[];             // non-deleted library
+  mode: SessionMode;
+  lengthMinutes: 15 | 30 | 45 | 60;
+  now: Date;
+  seed: number;
+  slotMinutes?: number;      // default 5
+}): {
+  entries: { itemId: UUID; plannedSeconds: number }[];
+  requested: { known: number; learning: number };
+  actual: { known: number; learning: number };
+  shortfall?: { status: ItemStatus; available: number }; // set when a pool ran short
+}
+```
+
+Rules:
+
+1. **Slots.** `slots = floor(lengthMinutes / slotMinutes)`. With the default 5 minutes: 15 → 3, 30 → 6, 45 → 9, 60 → 12. Each entry gets `slotMinutes * 60` seconds.
+2. **Split.** `learning = round(slots × learningShare)`, `known = slots − learning`. Shares: Just Play 0, Practice 0.4, Challenge 0.8. Round half up. Example: Practice at 30 min gives 6 slots, 4 known and 2 learning.
+3. **Shortfall.** If a pool has fewer items than its slots, use all of that pool and fill the gap from the other pool. Report `shortfall` and the `actual` split. Exception: Just Play never adds Learning items, so it returns fewer entries when Known items run out.
+4. **No repeats.** An item appears at most once per session. If the whole library is smaller than `slots`, return every eligible item.
+5. **Weighting.** Pick without replacement, weighted:
+   - `days = whole days since lastPlayedAt`, or 30 if never played; capped at 30.
+   - `weight = 1 + days`.
+   - ×1.5 if the item's most recent logged outcome was `struggled`.
+   - Items with `days ≥ 14` are **stale**. Every stale item in a pool is picked before any non-stale item in that pool, most stale first, until the pool's slots are full.
+6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up). The rest are shuffled with the same seeded RNG.
+7. **Determinism.** The same input and seed always produce the same output. Reshuffle = same input with a new seed.
+8. **Empty library.** Returns zero entries and the UI shows an empty state.
+
+## Logging rules (core)
+
+`applyOutcome(item, entry, now)` in `packages/core/src/logging.ts` returns the updated item:
+
+- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present; set `currentKey = entry.key` when present; set `lastNote` when the entry has a note.
+- `skipped`: change nothing except `lastNote` if a note was written. Skipping does not count as playing.
+- `nailed` on an item with a tempo: the wrap-up suggests `tempo + 4` for next time ("Clean at 112. Try 116 next time."). It is a suggestion, not an automatic change.
+
+## Progress rules (core)
+
+In `packages/core/src/progress.ts`, pure functions over items, sessions and entries:
+
+- **Sessions this week:** completed sessions with `startedAt` in the current ISO week (Monday start, local time), one box per day.
+- **Tempo gain for a Learning item over a period:** last `tempoEnd` in the period minus first `tempoStart` in the period.
+- **Ready to mark Known:** a Learning item with a target tempo whose last 3 logged entries (outcome not `skipped`), in 3 different sessions, all have `tempoEnd ≥ targetTempo`.
+- **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
+- **Library balance:** counts of Known, Learning and stale items.
