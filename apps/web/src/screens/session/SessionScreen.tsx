@@ -634,6 +634,8 @@ function RunningSession({
                   playback={{ tempo, allowed: state.phase !== 'logging' }}
                   // The toggle stays where it was, on one row with Play.
                   controls={scoreToggle}
+                  // NOT-7: a spot shows and loops only its bars.
+                  bars={item?.bars}
                 />
               </div>
             )}

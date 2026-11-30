@@ -35,6 +35,11 @@ interface ScoreViewProps {
   onBars?: (bars: SpotBars) => void;
   /** Called with the number of bars once a score loads. */
   onBarCount?: (count: number) => void;
+  /**
+   * NOT-7: a problem spot's bars. Only these are drawn, and Play loops them.
+   * Fixed when alphaTab is created.
+   */
+  bars?: SpotBars;
 }
 
 /**
@@ -49,6 +54,7 @@ export function ScoreView({
   controls,
   onBars,
   onBarCount,
+  bars,
 }: ScoreViewProps) {
   const host = useRef<HTMLDivElement>(null);
   /** The score's own scroll area (NOT-9): long scores scroll here, never the page. */
@@ -71,6 +77,7 @@ export function ScoreView({
   const barCountCallback = useRef(onBarCount);
   /** Whether bars can be picked by dragging; fixed when alphaTab is created. */
   const selectable = useRef(onBars !== undefined);
+  const spotBars = useRef(bars);
 
   useEffect(() => {
     tracksCallback.current = onTracks;
@@ -105,6 +112,13 @@ export function ScoreView({
         display: {
           staveProfile: alphaTab.StaveProfile.ScoreTab,
           scale: createdZoom.current / 100,
+          // NOT-7: a spot draws only its own bars.
+          ...(spotBars.current === undefined
+            ? {}
+            : {
+                startBar: spotBars.current.start,
+                barCount: spotBars.current.end - spotBars.current.start + 1,
+              }),
           resources: {
             mainGlyphColor: ink,
             secondaryGlyphColor: soft,
@@ -121,6 +135,19 @@ export function ScoreView({
         setScoreTempo(score.tempo);
         tracksCallback.current?.(score.tracks.map((t) => t.name));
         barCountCallback.current?.(score.masterBars.length);
+        // NOT-7: Play loops the spot's bars until stopped or logged.
+        const spot = spotBars.current;
+        if (spot !== undefined && playable.current) {
+          const first = score.masterBars[spot.start - 1];
+          const last = score.masterBars[Math.min(spot.end, score.masterBars.length) - 1];
+          if (first !== undefined && last !== undefined) {
+            instance.playbackRange = {
+              startTick: first.start,
+              endTick: last.start + last.calculateDuration(),
+            };
+            instance.isLooping = true;
+          }
+        }
       });
       if (selectable.current) {
         // Bar numbers are 1-based; a drag from bar 12 back to 9 is bars 9–12.
