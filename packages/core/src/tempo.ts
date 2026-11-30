@@ -1,14 +1,17 @@
-/** Tempo nudges in the session (SES-4). */
+/** The tempo ladder in the session (SES-4, SES-12). */
 import { MAX_TEMPO, MIN_TEMPO } from './items';
 
-export const TEMPO_STEP = 4;
+/** "Clean +4": a clean rep climbs this much. */
+export const LADDER_UP = 4;
+/** "Miss −8": a miss drops back this much. */
+export const LADDER_DOWN = 8;
 /** First nudge on an item with no tempo sets this. */
 export const START_TEMPO = 60;
 
-/** One nudge up (+1) or down (−1): steps of 4 bpm, kept within 20–400. */
+/** Clean (+1) climbs 4 bpm, miss (−1) drops 8, kept within 20–400. */
 export function nudgeTempo(tempo: number | undefined, direction: 1 | -1): number {
   if (tempo === undefined) return START_TEMPO;
-  return Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, tempo + direction * TEMPO_STEP));
+  return Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, tempo + (direction === 1 ? LADDER_UP : -LADDER_DOWN)));
 }
 
 /** True when the tempo has reached or passed the goal. */

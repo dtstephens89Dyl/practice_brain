@@ -115,7 +115,7 @@ The core set, enough to build the session, library and wrap-up screens.
 | Action key | Plex Sans 24 px, 10 px corners, 4 px bottom edge, at least 96 px tall | Rest, hover, pressed (edge gone, 2 px drop), disabled | Hardware Panel |
 | Primary key | Same, filled `--ink` with `--sheet` text. Only one per screen. | As above | Hardware Panel |
 | Pencil note | Caveat 36 px in `--pencil`, slight −1° tilt, up to 60 characters | Shown, editing (plain text field), empty ("+ note") | Journal |
-| Tempo nudge | − and + keys either side of the bpm, steps of 4 bpm | Rest, pressed, at goal | Hardware Panel |
+| Tempo ladder (SES-12) | "Miss −8" and "Clean +4" keys either side of the bpm; "Hold" in pencil after an item marked Tension last time | Rest, pressed, at goal, hold | Hardware Panel |
 | Up next | Fraunces 28 px name with chip, on a ruled strip under the sheet | Next item, last item ("Last one") | Journal |
 | Toggle chips | Pill chips in a wrapping row (item editor Keys and Technique tags), 44 px tall. Off: `--ink-soft` on `--rule` outline. On: solid `--ink`. A value that isn't valid is struck through in `--alert` | Off, on, invalid | Journal |
 | Mode selector | Four large segmented keys: Just Play, Practice, Challenge, Mix. Each shows its Known/Learning split as a bar; Mix shows one neutral `--rule` bar labelled "Any" | Selected uses `--pencil` border | Hardware Panel |
@@ -128,7 +128,7 @@ Each KPI has one home screen, so the session screen stays a notebook. These come
 | KPI | Where it shows | Display |
 | --- | --- | --- |
 | Time left on item | Session | Timer, 128 px |
-| Tempo now / goal | Session | Readout + sparkline + −/+ nudge |
+| Tempo now / goal | Session | Readout + sparkline + Miss −8 / Clean +4 |
 | Key progress (5 of 12) | Session (context slot) | KPI tile, mono, 22 px |
 | Days since last played | Session (context slot), Library | "Last played 6 days ago" on the sheet; "14 days" in `--alert` when due |
 | Minutes played today | Wrap-up | KPI tile |
@@ -172,7 +172,7 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | --- | --- |
 | Space | Start / pause |
 | 1 / 2 / 3 / 4 | Nailed it / Done / Struggled / Skip |
-| ← / → | Tempo −4 / +4 bpm |
+| ← / → | Miss −8 / Clean +4 bpm |
 | Page Down or pedal right | Done, then next |
 | Page Up or pedal left | Pause |
 | N | Add a pencil note |

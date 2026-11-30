@@ -355,14 +355,14 @@ As Dylan, I want one key to log how an item went, so that the app learns what I 
 As Dylan, I want to bump the tempo up or down by 4 bpm, so that I can push or ease off mid-item.
 
 **Acceptance criteria**
-- Given the tempo readout, then − and + keys sit either side of the bpm, with "/ 132 goal" after it.
-- Given I press + or →, then tempo rises by 4; − or ← lowers it by 4. It stays within 20–400.
+- Given the tempo readout, then "Miss −8" and "Clean +4" keys sit either side of the bpm, with "/ 132 goal" after it (changed by SES-12, the tempo ladder).
+- Given I press Clean +4 or →, then tempo rises by 4; Miss −8 or ← lowers it by 8. It stays within 20–400.
 - Given tempo reaches or passes the target, then the readout shows ✓ in `--known`.
 - Given the item has no tempo, then the readout shows "— bpm" and the nudge keys set a starting tempo of 60 on first press.
 - The new tempo saves as the entry's `tempoEnd`.
 
 **Tests**
-- Unit: `nudge steps by 4 and clamps to 20 to 400`
+- Unit: `nudge steps by 4 and clamps to 20 to 400` (replaced by SES-12's `clean steps up 4 and miss steps down 8 within 20 to 400`)
 - Component: `plus key raises the tempo by 4`
 - Component: `shows the at-goal tick when tempo reaches target`
 - Component: `no tempo starts at 60 on first nudge`

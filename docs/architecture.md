@@ -122,7 +122,7 @@ interface SessionEntry {
   outcome?: Outcome;         // undefined until logged
   key?: string;              // key played
   tempoStart?: number;       // item tempo when the entry began
-  tempoEnd?: number;         // tempo after nudges
+  tempoEnd?: number;         // tempo after the ladder: Clean +4 (LADDER_UP), Miss −8 (LADDER_DOWN), 20–400 (SES-12)
   note?: string;             // pencil note written during this entry
   focus?: string;            // the item's focus when this entry was played (SES-9)
   warmUp?: boolean;          // the Known warm-up at position 0 (GEN-6)

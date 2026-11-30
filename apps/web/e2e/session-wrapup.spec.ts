@@ -16,7 +16,7 @@ test('finishing a session returns home and counts it this week', async ({ page }
   const session = page.locator('.session');
   for (let i = 0; i < 2; i += 1) {
     await page.getByRole('button', { name: 'Start item' }).click();
-    await page.getByRole('button', { name: 'Tempo up 4' }).click();
+    await page.getByRole('button', { name: 'Clean +4' }).click();
     await page.clock.fastForward('05:00');
     await page.getByRole('button', { name: 'Done' }).click();
     await page.clock.fastForward(4000);
