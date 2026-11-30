@@ -53,7 +53,7 @@ Practice Brain keeps a library of what you are working on, builds a balanced pra
 
 ## Not in the MVP
 
-A built-in metronome, automatic key cycling, streaks, accounts for other players, and sharing routines. Accounts and sync (Supabase) come when other players arrive. A mobile app (Expo) comes after the web app.
+A built-in metronome, streaks, accounts for other players, and sharing routines. Accounts and sync (Supabase) come when other players arrive. A mobile app (Expo) comes after the web app.
 
 ## Success measures
 

@@ -16,6 +16,7 @@ import {
   positionCount,
   positionLabel,
   readKey,
+  rotatesKeys,
   sortKeys,
   tagChoices,
   validateItem,
@@ -77,6 +78,8 @@ interface FormValues {
   scalePosition: string;
   /** Hide the score in sessions until Peek (SES-11). */
   fromMemory: boolean;
+  /** Move to the next key after each play (GEN-7). */
+  rotateKeys: boolean;
 }
 
 const EMPTY: FormValues = {
@@ -97,6 +100,7 @@ const EMPTY: FormValues = {
   scaleKey: 'A',
   scalePosition: 'caged:1',
   fromMemory: false,
+  rotateKeys: true,
 };
 
 /** The generator's key: the item's current or first key when it is one, else A. */
@@ -121,6 +125,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     tags: cleanTags(item.tags ?? []),
     scoreTex: item.score?.kind === 'alphatex' ? item.score.source : '',
     fromMemory: item.fromMemory === true,
+    rotateKeys: rotatesKeys({ type: item.type ?? 'scale', rotateKeys: item.rotateKeys }),
     ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
       ? {
           scale: item.score.scale,
@@ -154,6 +159,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
     score: toScore(v, file),
+    rotateKeys: v.rotateKeys,
     fromMemory: v.fromMemory && (file !== undefined || toScore(v) !== undefined) ? true : undefined,
   };
 }
@@ -409,6 +415,8 @@ export function ItemEditor({
                         initial === undefined && type === 'scale' && v.keys.length === 0
                           ? [...SCALE_DEFAULT_KEYS]
                           : v.keys,
+                      // Rotation is on by default for scales only (GEN-7).
+                      rotateKeys: initial === undefined ? type === 'scale' : v.rotateKeys,
                     }));
                   }}
                 >
@@ -497,6 +505,17 @@ export function ItemEditor({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="field editor__check">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={values.rotateKeys}
+                    onChange={(e) => set('rotateKeys', e.target.checked)}
+                  />
+                  Rotate keys
+                </label>
+                <p className="editor__hint">Move to the next key each time it's played.</p>
               </div>
             </div>
 

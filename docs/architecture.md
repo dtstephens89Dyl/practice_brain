@@ -77,6 +77,7 @@ interface Item {
   focus?: string;            // one specific target, ≤ 80 chars (SES-9); shown under the name in a session
   lastNote?: string;         // latest pencil note, ≤ 60 chars
   score?: ScoreRef;          // optional notation attachment
+  rotateKeys?: boolean;      // move to the next key after each play (GEN-7); unset = on for scales
   fromMemory?: boolean;      // hide the score in sessions until Peek (SES-11); dropped without a score
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
   statusChangedAt?: ISODate; // when status last changed (for Learning → Known KPI)
@@ -174,7 +175,7 @@ Rules:
 
 `applyOutcome(item, entry, now)` in `packages/core/src/logging.ts` returns the updated item:
 
-- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present, except that a warm-up never lowers the stored tempo (it only raises it when nudged above); set `currentKey = entry.key` when present; set `lastNote` when the entry has a note.
+- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present, except that a warm-up never lowers the stored tempo (it only raises it when nudged above); set `currentKey` when the entry has a key: the key played, or for a rotating item (`rotatesKeys`: `rotateKeys`, on by default for scales) with two or more keys, the key after it in the item's list, wrapping round (GEN-7); set `lastNote` when the entry has a note.
 - `skipped`: change nothing except `lastNote` if a note was written. Skipping does not count as playing.
 - `nailed` on an item with a tempo: the wrap-up suggests `tempo + 4` for next time ("Clean at 112. Try 116 next time."). It is a suggestion, not an automatic change. When the item's last logged entry before this session was marked `tension` (`hadTension`), no suggestion is offered and the note zone shows "Last time: tension. Stay loose." instead of the last note.
 
@@ -213,6 +214,8 @@ Score files (NOT-2): the Score tab accepts `.gp`, `.gpx`, `.gp5`, `.musicxml` an
 Generated scales (NOT-3): core `scales.ts` spells a scale in a key (letter by letter, so F major has B flat, never A sharp) and fingers one octave, root to root, up and back down, on a standard-tuned guitar. Scales: Major, Natural minor, Dorian, Mixolydian, Harmonic minor, Major and Minor pentatonic, Blues. Keys: the 17 common root names (C, C#, Db … B). Positions: CAGED 1–5 for every scale, and three notes per string 1–7 for seven-note scales. Position 1 starts on the root on the low E string. CAGED position p is a five-fret window starting on scale degree round((p − 1) · n / 5) on the low E (for a pentatonic, the five boxes in turn); each pitch is played once, on the lowest string that has it. Three-per-string position p starts on degree p and puts three notes on each string. If a shape would need a fret below the nut it moves up an octave, so every fret is 0–24. `scaleTex` writes it as eighth notes in bars of 4/4 (rests fill the last bar), with a title, the position as subtitle and the key signature of the parent seven-note scale. Scale items get a "Generate a scale" picker on the Score tab (key defaults to the item's current or first key); the saved link is `{ kind: 'generated-scale', scale, key, position, system? }` (no `system` means CAGED), and changing the key regenerates the notation.
 
 Backups (FND-6): Settings has "Export backup" and "Import backup". Export reads every record from all four tables, soft-deleted ones included, through `repositories.backup.exportAll()`, and core's `toBackup` writes a `BackupV1` file (`format: 'practice-brain-backup'`, `version: 1`, `exportedAt`, the four tables, score bytes as base64) named `practice-brain-backup-YYYY-MM-DD.json`. Import parses the JSON with core's pure `parseBackup`, which refuses anything that isn't a backup or comes from a newer version, shows what it holds ("42 items, 118 sessions, 6 score files", live records), and after a confirm calls `repositories.backup.replaceAll()`, which clears and rewrites all four tables in one transaction, keeping ids and timestamps. The date of the last export is kept in `localStorage` on this device ("Last exported 12 Nov" or "Never exported").
+
+Rotating keys (GEN-7): a session entry is played in the item's key when the session opened (`entry.key`), and a generated scale score is drawn in that key rather than the key saved on the score. The editor's "Rotate keys" checkbox sits beside Current key.
 
 From memory (SES-11): the Score tab offers "Play from memory" once the item has a score. In a session such an item's score area says "From memory" with a Peek key (P); Peek shows the score for the rest of the entry and marks the entry `peeked`. `fromMemoryCount(items, entries)` in core gives "From memory: 5 of 8" for the Progress tab (PRG-9): items set to from memory, and those whose latest played entry (skips ignored) was Nailed or Done without a peek.
 

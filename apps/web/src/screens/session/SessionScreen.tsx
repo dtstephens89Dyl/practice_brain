@@ -7,6 +7,7 @@ import {
   WARM_UP_PERCENT,
   breakAfterIndex,
   hadTension,
+  isScaleKey,
   warmUpTempo,
   NOTE_MAX_LENGTH,
   actualSeconds,
@@ -209,6 +210,11 @@ function RunningSession({
     }, 250);
     return () => clearInterval(id);
   }, [onBreak, breakAt, now]);
+  /**
+   * The key this entry is played in: the item's key when the session loaded, so
+   * a rotating item (GEN-7) keeps showing it after logging moves the item on.
+   */
+  const entryKey = original?.currentKey;
   /** The focus this entry is played with: the item's focus when the session loaded. */
   const focus = original?.focus;
   const canNudge =
@@ -242,7 +248,7 @@ function RunningSession({
       {
         outcome,
         actualSeconds: actualSeconds(state.timer, atMs),
-        key: item.currentKey,
+        key: entryKey,
         tempoStart: plannedTempo,
         tempoEnd: tempo,
         ...(focus === undefined ? {} : { focus }),
@@ -263,7 +269,11 @@ function RunningSession({
   }
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
   /** The item's score (typed alphaTex or an attached file), if it has one. */
-  const score = item?.score;
+  /** A generated scale is drawn in the entry's key, not the key saved on the score (GEN-7). */
+  const score =
+    item?.score?.kind === 'generated-scale' && entryKey !== undefined && isScaleKey(entryKey)
+      ? { ...item.score, key: entryKey }
+      : item?.score;
   /** SES-11: a from-memory item hides its score until Peek. */
   const hidden = score !== undefined && item?.fromMemory === true && !peeks.has(state.index);
   const scoreToggle = (
@@ -526,8 +536,8 @@ function RunningSession({
             <h1 className="session__name">{item?.name}</h1>
             {warmUp && <p className="session__warmup label">Warm-up · {WARM_UP_PERCENT}%</p>}
             {focus !== undefined && <p className="session__focus">{focus}</p>}
-            {item?.currentKey !== undefined && (
-              <p className="session__key">Key {keyLabel(item)}</p>
+            {item !== undefined && entryKey !== undefined && (
+              <p className="session__key">Key {keyLabel(item, entryKey)}</p>
             )}
             {item !== undefined && item.tags.length > 0 && (
               <p className="session__tags">{item.tags.join(' · ')}</p>

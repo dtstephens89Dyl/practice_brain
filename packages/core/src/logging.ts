@@ -3,6 +3,7 @@
  * changes on its item.
  */
 import { keepsStoredTempo } from './guardrails';
+import { keyAfterPlaying } from './keys';
 import type { Item, SessionEntry } from './model';
 
 /** How much the wrap-up suggests adding after a clean (nailed) run. */
@@ -25,7 +26,8 @@ export function applyOutcome(
   next.lastPlayedAt = now.toISOString();
   // A warm-up at 70% never lowers the stored tempo (GEN-6).
   if (entry.tempoEnd !== undefined && !keepsStoredTempo(item, entry)) next.tempo = entry.tempoEnd;
-  if (entry.key !== undefined) next.currentKey = entry.key;
+  // GEN-7: a rotating item moves on to the key after the one played.
+  if (entry.key !== undefined) next.currentKey = keyAfterPlaying(item, entry.key);
   return next;
 }
 
