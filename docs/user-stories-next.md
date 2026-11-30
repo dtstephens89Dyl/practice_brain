@@ -1,0 +1,423 @@
+# User Stories (after the MVP)
+
+The next round of stories, grouped into releases in [roadmap.md](roadmap.md). The format matches [user-stories.md](user-stories.md): acceptance criteria in Given / When / Then form, and named tests whose `it(...)` strings are used exactly as written.
+
+- **Test levels:** **Unit** = Vitest in `packages/core/test/`. **Component** = Vitest + React Testing Library. **E2E** = Playwright in `apps/web/e2e/`.
+- **Specs:** a story that changes a rule in [architecture.md](architecture.md) or [design-bible.md](design-bible.md) updates that doc in the same PR.
+- **Persona:** "I" is Dylan, practising at home with the laptop on a music stand.
+
+## Release 0.2: Tidy the basics
+
+### FND-5 One theme with a dark mode switch
+
+As Dylan, I want one look with an optional dark mode, so that the settings are simple and the app doesn't change on me when my laptop does.
+
+**Acceptance criteria**
+- Given Settings, then the theme control is a single "Dark mode" switch, off by default. The Paper / Stage / Match system choices are gone.
+- Given Dark mode is off, then the app uses the Paper tokens everywhere. Given it is on, then it uses the current Stage tokens everywhere, including the session screen.
+- Given the device's dark setting changes, then the app does not change.
+- Given the choice, then it is remembered on this device. A saved `stage` preference from the MVP opens with Dark mode on; `paper` or no preference opens with it off.
+- The design bible calls the themes Light and Dark and drops "follows the system setting". Token names do not change.
+
+**Tests**
+- Component: `dark mode is off by default`
+- Component: `turning dark mode on applies the dark tokens and is remembered`
+- Unit: `a saved stage preference opens in dark mode`
+- Component: `the theme ignores the system dark setting`
+
+### LIB-6 Pick keys with sharps and flats
+
+As Dylan, I want to pick keys from a list that shows ♯ and ♭ properly, so that I never mistype a key and the app reads like music.
+
+**Acceptance criteria**
+- Given the item editor, then Keys is a multi-select of the 17 roots the scale generator uses (C, C♯, D♭, D, D♯, E♭, E, F, F♯, G♭, G, G♯, A♭, A, A♯, B♭, B), in that order.
+- Keys are stored as ASCII (`C#`, `Db`) and shown with ♯ and ♭ wherever a key or note name appears: library rows, setup preview, session screen, wrap-up, scale picker.
+- Given an item saved in the MVP with typed keys, then known spellings in any case (`bb`, `F#`) are read as keys. A name that isn't a key (`H`) is kept, shown as typed, and the editor says "Not a key: H" until it is removed.
+- Core gains `formatKey(key)` and `parseKey(text)`.
+
+**Tests**
+- Unit: `formats sharps and flats with symbols`
+- Unit: `parses typed keys in any case`
+- Unit: `rejects names that are not keys`
+- Component: `picked keys are stored as ASCII and shown with symbols`
+
+### LIB-7 Major or minor for songs
+
+As Dylan, I want each song marked Major or Minor, so that I know which key centre I'm playing over.
+
+**Acceptance criteria**
+- Given a song in the editor, then a Major / Minor choice sits next to Keys. Saving a song without one shows "Choose Major or Minor".
+- Given other item types, then the choice is not shown and nothing is stored.
+- Given a song with a tonality, then the key shows with it ("E minor", "E♭ major") in the library, setup preview and session screen.
+- Given a song saved before this story, then it shows its key alone until it is next edited, when the choice is required.
+- Item gains `tonality?: 'major' | 'minor'`.
+
+**Tests**
+- Component: `a song cannot be saved without major or minor`
+- Component: `the key shows with its tonality on the session screen`
+- Component: `scales do not show the major or minor choice`
+
+### LIB-8 Preloaded technique tags
+
+As Dylan, I want common technique tags ready to tap, so that tagging is quick and the names stay consistent.
+
+**Acceptance criteria**
+- Given the editor, then Technique tags show as chips: alternate picking, economy picking, hybrid picking, sweep picking, legato, tapping, bends, vibrato, slides, string skipping, arpeggios, chords, rhythm, fingerstyle. Tapping a chip toggles it.
+- Given "Add tag", then I can type my own. Tags I've used on any item appear as chips too.
+- Tags are stored lowercase and trimmed, with no duplicates. The preset list is `TECHNIQUE_TAGS` in core.
+
+**Tests**
+- Unit: `tags are stored lowercase without duplicates`
+- Component: `tapping a preset chip adds and removes the tag`
+- Component: `my own tags appear as chips on other items`
+
+### LIB-9 Genre
+
+As Dylan, I want to give an item a genre, so that I can build a session around a style.
+
+**Acceptance criteria**
+- Given the editor, then every item has an optional Genre field with suggestions: genres I've already used, then Blues, Rock, Jazz, Funk, Country, Metal, Pop, Folk, Classical, Latin.
+- An item has at most one genre, stored as typed with the first letter capitalised.
+- Given a library row with a genre, then it shows after the type.
+- Item gains `genre?: string`.
+
+**Tests**
+- Component: `genre suggestions include genres already used`
+- Component: `genre shows on the library row`
+
+### LIB-10 New scales start with every key
+
+As Dylan, I want a new scale to come with all 12 keys, so that I don't have to type them in.
+
+**Acceptance criteria**
+- Given I add a scale, or switch a new item's type to Scale while Keys is empty, then Keys is filled with C, D♭, D, E♭, E, F, F♯, G, A♭, A, B♭, B, and I can remove any.
+- Given the first session after adding it, then it starts in C, unless I pick another first key.
+- Given existing scales, then their keys don't change.
+
+**Tests**
+- Component: `a new scale starts with all twelve keys`
+- Component: `editing an existing scale keeps its keys`
+
+### NOT-5 Import several score files at once
+
+As Dylan, I want to import a folder's worth of Guitar Pro files in one go, so that I can add my songs quickly.
+
+**Acceptance criteria**
+- Given the library, then "Import scores" opens a file picker that accepts several `.gp`, `.gpx`, `.gp5`, `.musicxml` and `.xml` files at once.
+- Given each valid file, then a Learning song item is created, named after the score's title (or the file name without its extension), with the file attached on track 1 and the score's tempo as the item tempo.
+- Given invalid files, then the rest still import, and a summary says "Imported 4 songs. Skipped 1: notes.pdf (That file type isn't supported)."
+- Each file follows NOT-2's rules (10 MB limit, stored in `scoreFiles`).
+
+**Tests**
+- Component: `imports each valid file as a learning song`
+- Component: `names the item from the score title, else the file name`
+- Component: `lists skipped files with the reason`
+- E2E: `import two score files and see both in the library`
+
+### FND-6 Export and import a backup
+
+As Dylan, I want to save my whole library and history to a file, so that clearing the browser or changing laptops never loses my practice.
+
+**Acceptance criteria**
+- Given Settings, when I press "Export backup", then a file `practice-brain-backup-YYYY-MM-DD.json` downloads with every record from all four tables (soft-deleted ones included), score bytes as base64, and a format version.
+- Given "Import backup" and a valid file, then I see what it holds ("42 items, 118 sessions, 6 score files"), and "Replace my data" (confirm dialog) replaces all local data with it.
+- Given a file that isn't a backup, or comes from a newer format version, then nothing changes and I see why.
+- Given Settings, then it shows "Last exported 12 Nov" or "Never exported".
+- Export and import go through the repository layer only. The JSON shape is defined in core (`BackupV1`) with a pure validator.
+
+**Tests**
+- Unit: `a backup round-trips every table`
+- Unit: `rejects a file from a newer version`
+- Component: `import asks before replacing data`
+- E2E: `export, clear, import restores the library`
+
+## Release 0.3: Practise with intent
+
+### SES-9 A focus for each item
+
+As Dylan, I want each item to carry one specific target, so that every slot is about one thing.
+
+**Acceptance criteria**
+- Given the editor, then every item has an optional Focus line, at most 80 characters, with the hint "What should it sound like? e.g. Even 16ths across the string change."
+- Given a session item with a focus, then it shows under the item name in the name zone, at 28 px or more. Without one, nothing shows, and the zones don't move.
+- Given the pencil note sheet, then "Use as next focus" copies the note into the item's focus.
+- The entry saves the focus it was played with (`focus` on the entry).
+
+**Tests**
+- Component: `the focus line shows under the item name`
+- Component: `no focus leaves the name zone unchanged`
+- Component: `a pencil note can become the next focus`
+
+### SES-10 Two-line wrap-up
+
+As Dylan, I want two quick questions at the end of a session, so that I notice what's improving and know where to start next time.
+
+**Acceptance criteria**
+- Given the wrap-up, then two optional prompts show: "What got better?" and "Next time, work on…", each up to 80 characters.
+- Given Enter or the right pedal, then the current prompt is skipped or saved and the next one opens. Nothing is required, and nothing is graded.
+- Given a "Next time" answer, then I can pin it as the focus of one item from this session. The suggestion is the last item logged Struggled, else none.
+- Answers save on the session as `reflection: { better?, next? }`.
+- Given Home and a previous session with a "Next time" answer, then it shows as "Last time: work on …" above Start.
+
+**Tests**
+- Component: `both prompts can be skipped with enter`
+- Component: `next time answer can be pinned as an item focus`
+- Component: `home shows last time's answer`
+
+### GEN-6 Warm-up and break guardrails
+
+As Dylan, I want an easy start, a break in long sessions and a way to flag tension, so that I practise hard without hurting my hands.
+
+**Acceptance criteria**
+- Given a session with a Known warm-up at position 0, then it is planned at 70% of the item's tempo (rounded, never below 40), and the session screen shows "Warm-up · 70%". Logging it does not lower the item's stored tempo, unless I nudged above the item's tempo. The entry is marked `warmUp`.
+- Given a 45 or 60 minute session, then a 2-minute break comes after the middle item ("Break. Shake out your hands."), with a countdown and a "Skip break" key (Page Down works too). The break isn't an entry and adds no practice time.
+- Given the pencil note sheet, then a "Tension" toggle marks the entry (`tension`). Next time that item comes up, the Nailed +4 suggestion is not offered, and the note zone shows "Last time: tension. Stay loose."
+
+**Tests**
+- Unit: `warm-up is planned at 70 percent of tempo`
+- Unit: `warm-up does not lower the stored tempo`
+- Unit: `sessions of 45 minutes or more get one break after the middle item`
+- Component: `skip break moves to the next item`
+- Unit: `tension holds the tempo suggestion next time`
+
+### SES-11 From-memory check
+
+As Dylan, I want to play songs and licks without the page sometimes, so that I know I really have them memorised.
+
+**Acceptance criteria**
+- Given an item with a score, then the editor offers "Play from memory" (`fromMemory`).
+- Given such an item in a session, then the score is hidden and the score area says "From memory". "Peek" (P) shows the score for the rest of the entry and marks it `peeked`.
+- Given the Progress tab (PRG-9), then "From memory: 5 of 8" counts items set to from memory whose last logged entry was Nailed or Done without a peek.
+
+**Tests**
+- Component: `from memory hides the score until peek`
+- Component: `peeking is saved on the entry`
+- Unit: `counts items played from memory without a peek`
+
+## Release 0.4: Smarter sessions
+
+### GEN-7 Rotate through keys
+
+As Dylan, I want a scale to move to its next key each time I play it, so that I cover every key without thinking about it.
+
+**Acceptance criteria**
+- Given an item with two or more keys and "Rotate keys" on, when an entry is logged (not Skipped) in key k, then the item's `currentKey` becomes the key after k in its list, wrapping round.
+- "Rotate keys" (`rotateKeys`) is on by default for scales and off for other types.
+- Given a scale with a generated score, then the session shows the notation in the entry's key, not the key saved on the score.
+- Given rotation is off, then today's rule stays: `currentKey` becomes the key played.
+- `CLAUDE.md` and `product-brief.md` drop automatic key cycling from out of scope.
+
+**Tests**
+- Unit: `logging moves a rotating item to its next key`
+- Unit: `the last key wraps to the first`
+- Unit: `skipping does not rotate the key`
+- Component: `a generated scale is drawn in the entry's key`
+
+### GEN-8 Review dates that stretch
+
+As Dylan, I want each item to come back when it's due, sooner if I struggle and later if I've nailed it, so that my time goes where it's needed.
+
+**Acceptance criteria**
+- Each item gets `intervalDays` and `dueAt`. When an entry is logged: Nailed doubles the interval (capped at 60 days), Done keeps it, Struggled sets it to 1 day, Skipped changes nothing. Then `dueAt` = the play date + interval.
+- Items without an interval start at 7 days if Known and 2 if Learning, due from `lastPlayedAt` (never played = due now).
+- The generator picks overdue items first, most overdue first (days overdue ÷ interval), before a weighted draw of the rest (today's `1 + days` weight and Struggled ×1.5). This replaces the 14-day stale rule.
+- A Learning item already played today is not picked again today unless its pool would run short.
+- The library's "Stale" filter becomes "Due", and the wrap-up's stale list becomes "Due next".
+- `architecture.md` generator rule 5 is rewritten, and the GEN-3 staleness tests are replaced.
+
+**Tests**
+- Unit: `nailed doubles the interval up to 60 days`
+- Unit: `struggled resets the interval to one day`
+- Unit: `overdue items are picked before others, most overdue first`
+- Unit: `a learning item played today is not picked again today`
+- Unit: `items without an interval start at 7 or 2 days`
+
+### GEN-9 Mix mode
+
+As Dylan, I want a mode that ignores Known and Learning, so that some days I just get a random spread of my whole library.
+
+**Acceptance criteria**
+- Given setup, then a fourth mode "Mix" sits after Challenge. Its bar is one neutral bar labelled "Any".
+- Given Mix, then every slot is drawn from the whole library with the same due and weighting rules, and a Known warm-up still opens when any Known item is chosen.
+- `SessionMode` gains `'mix'`, and the split rules in `architecture.md` say Mix has no split.
+
+**Tests**
+- Unit: `mix draws from known and learning together`
+- Unit: `mix still opens with a known warm-up`
+- Component: `mix shows a single any bar`
+
+### GEN-10 Filter a session by genre, technique and key
+
+As Dylan, I want to build a session around a style, a technique or a key, so that I can focus a whole practice on one thing.
+
+**Acceptance criteria**
+- Given setup, then optional chip rows show Genre, Technique and Key, listing only values used in my library. No chips chosen means the whole library.
+- Matching: an item matches a row if it has any chosen value; it must match every row that has a choice.
+- The mode split applies to the matching items. If too few match, the session is shorter, and setup says "Only 3 items match your filters."
+- Given a key filter, then each matching item is played in the first chosen key it has, and a generated scale is drawn in that key.
+- Filters are remembered with mode and length, and saved on the session (`filters`).
+
+**Tests**
+- Unit: `filters combine any within a row and all across rows`
+- Unit: `a key filter sets the entry key`
+- Unit: `too few matches gives a shorter session with a message`
+- Component: `chosen filters are remembered`
+
+## Release 0.5: See real progress
+
+### SES-12 Tempo ladder
+
+As Dylan, I want the tempo to climb a little after a clean rep and drop back after a miss, so that I only speed up once it's clean.
+
+**Acceptance criteria**
+- Given the tempo zone, then the keys read "Miss −8" and "Clean +4" (← and → still work). The bpm stays within 20–400.
+- Given an item marked Tension last time (GEN-6), then "Clean +4" still works, but the readout shows "Hold" in pencil as a reminder.
+- SES-4's acceptance criteria and the design bible's tempo readout change to match. Step sizes are `LADDER_UP = 4` and `LADDER_DOWN = 8` in core.
+
+**Tests**
+- Unit: `clean steps up 4 and miss steps down 8 within 20 to 400`
+- Component: `miss key lowers the tempo by 8`
+- Component: `tension shows hold on the readout`
+
+### PRG-5 Clean tempo
+
+As Dylan, I want my progress measured at the tempo I actually played clean, so that a hopeful nudge never counts as a gain.
+
+**Acceptance criteria**
+- An item's clean tempo is the highest `tempoEnd` of its entries logged Nailed (`cleanTempo` in core). It has none until one exists.
+- Given the session screen, then "Clean 112" shows small (22 px) under the working tempo. Given the item's history, then the sparkline marks clean points.
+- Ready to mark Known becomes: Nailed at or above target in 3 different sessions.
+- The tempo gains KPI becomes the clean tempo now minus the clean tempo before the period, for Learning items that had one before it.
+- "Top tempo" in the KPI dashboard is the clean tempo.
+- `architecture.md` progress rules are updated.
+
+**Tests**
+- Unit: `clean tempo is the highest nailed tempo`
+- Unit: `done and struggled entries do not raise clean tempo`
+- Unit: `ready to mark known needs nailed at goal in three sessions`
+- Unit: `tempo gain uses clean tempo`
+
+### PRG-6 Total practice time
+
+As Dylan, I want to see how much I've practised in total and this week, so that I can see the hours add up.
+
+**Acceptance criteria**
+- Practice time is the sum of `actualSeconds`, overtime included, over entries logged with any outcome except Skipped. Breaks and unplayed entries add nothing.
+- Given Home, then it shows "42 h 10 min practised" (all time) and "2 h 5 min this week" (ISO week, local time). Under an hour shows minutes only ("35 min").
+
+**Tests**
+- Unit: `practice time sums logged entries including overtime`
+- Unit: `skipped entries add no practice time`
+- Component: `home shows total and this week`
+
+### PRG-7 Milestones
+
+As Dylan, I want a quiet note when I pass a round number of hours, so that I notice the milestone without any fuss.
+
+**Acceptance criteria**
+- Milestones are 10, 25, 50 and 100 hours, then every 100 hours.
+- Given a session whose logged time takes the total past a milestone, then the wrap-up shows one pencil line: "100 hours practised." Nothing else changes: no badge, sound, animation or Home banner.
+- Each milestone shows once, worked out from the total before and after the session.
+
+**Tests**
+- Unit: `milestones are 10 25 50 100 then every 100 hours`
+- Unit: `a session crossing a milestone reports it once`
+- Component: `wrap-up shows the milestone line`
+
+### PRG-8 Progress tab and tempo table
+
+As Dylan, I want one page that shows where every item stands against its goal, so that I can see what's close and what needs work.
+
+**Acceptance criteria**
+- Given the main nav, then a "Progress" tab sits after Library. Home keeps the week boxes, total time and its tiles.
+- Given the Progress tab, then a headline shows the average % of goal across Learning items that have a target ("Learning items at 78% of goal").
+- Below it, a table lists every item with a tempo: name, status (word and icon), working tempo, top (clean) tempo, target and % of goal, plus its sparkline. % of goal = clean tempo (or working tempo before any Nailed) ÷ target, capped at 100%.
+- It sorts by % of goal, lowest first, or by name, and filters by type.
+
+**Tests**
+- Unit: `percent of goal uses clean tempo, else working tempo`
+- Unit: `average percent of goal covers learning items with a target`
+- Component: `progress table sorts by percent of goal`
+- E2E: `progress tab shows an item's clean tempo after a nailed entry`
+
+### PRG-9 Songs and scales breakdown
+
+As Dylan, I want to see how many songs, scales, licks and exercises I know and am learning, so that I can keep the library balanced.
+
+**Acceptance criteria**
+- Given the Progress tab, then one card per type (Songs, Scales, Licks, Exercises) shows its Known and Learning counts (word and icon) and minutes practised this calendar month.
+- Given SES-11 is built, then the Songs card also shows "From memory: 5 of 8".
+
+**Tests**
+- Unit: `counts known and learning per type`
+- Unit: `minutes this month per type`
+- Component: `shows a card for each type`
+
+## Release 0.6: Problem spots
+
+### NOT-6 Mark a problem spot
+
+As Dylan, I want to mark the bars that keep going wrong, so that they become their own thing to practise.
+
+**Acceptance criteria**
+- Given an item with an alphaTex or file score, then "Make a spot" on its Score tab lets me choose a start and end bar (number pickers, and dragging across bars on the score).
+- Saving creates a Learning item of the same type, named "Song name · bars 9–12", with `parentId` and `bars`, the parent's key, tonality and genre, a tempo 20% below the parent's, and the parent's target.
+- Given the library, then spots are listed under their parent. Removing a parent asks whether to remove its spots too.
+
+**Tests**
+- Unit: `a spot copies key and target and starts 20 percent slower`
+- Component: `make a spot creates a learning item under its parent`
+- Component: `removing a parent asks about its spots`
+
+### NOT-7 Practise a spot
+
+As Dylan, I want a spot to show and loop just its bars, so that I can drill them without hunting through the song.
+
+**Acceptance criteria**
+- Given a spot in a session, then the score shows only its bars, and Play loops them at the spot's tempo until I stop or log.
+- The generator treats spots as ordinary items in their status pool.
+
+**Tests**
+- Component: `a spot shows only its bars`
+- Component: `play loops the spot's bars`
+
+### NOT-8 Back into context
+
+As Dylan, I want to be told when a spot is clean, so that I put it back into the full piece.
+
+**Acceptance criteria**
+- Given a spot that is ready to mark Known (PRG-5's rule), then the wrap-up says "Bars 9–12 are clean at goal. Play them in the full song next time." with "Mark Known".
+- Given I mark it Known, then the parent's next session shows "Spot clean: bars 9–12" in its note zone once.
+
+**Tests**
+- Component: `wrap-up suggests playing a clean spot in context`
+- Component: `the parent shows the clean spot once`
+
+## Later: Account and sync
+
+Needs Dylan's go-ahead before work starts, because it adds a hosted Supabase project. The stories are outlined here and get named tests when they are planned.
+
+### ACC-1 Sign in
+
+As Dylan, I want to sign in with my email, so that my practice belongs to an account rather than one browser.
+
+**Acceptance criteria**
+- Given Settings, then "Sign in" sends a magic link to my email (Supabase Auth). Signed in, Settings shows my email and "Sign out".
+- The app works fully signed out, as today.
+
+### ACC-2 Sync my library
+
+As Dylan, I want the same library and history on my laptop and phone, so that I can practise anywhere.
+
+**Acceptance criteria**
+- Given I sign in for the first time on a device with data, then that data uploads.
+- Given changes on two devices, then each record keeps the version with the latest `updatedAt` (last write wins). Deletes sync as soft deletes.
+- Given no connection, then changes queue and sync when the connection returns. Settings shows "Synced 2 min ago" or "Offline, will sync".
+
+### ACC-3 Score files in cloud storage
+
+As Dylan, I want my score files to follow me too, so that a song's notation shows on every device.
+
+**Acceptance criteria**
+- Given a signed-in user, then score file bytes upload to Supabase Storage, and `scoreFiles` keeps the reference.
+- Given a device without the bytes, then they download the first time the score is shown, and stay cached for offline use.

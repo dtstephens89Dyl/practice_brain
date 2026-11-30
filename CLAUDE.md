@@ -11,6 +11,8 @@ A practice manager for guitar. It keeps a library of what you are working on (sc
 | [docs/user-stories.md](docs/user-stories.md) | Every MVP story with acceptance criteria, named tests and build order |
 | [docs/design-bible.md](docs/design-bible.md) | Colours, type, layout, components, session states, controls, copy |
 | [docs/process.md](docs/process.md) | Branches, PRs, previews, deploys and rollback |
+| [docs/roadmap.md](docs/roadmap.md) | Releases after the MVP and why they come in that order |
+| [docs/user-stories-next.md](docs/user-stories-next.md) | Stories for the releases after the MVP |
 
 The specs in `architecture.md` are the source of truth for behaviour. If a story and the spec disagree, stop and ask rather than guessing.
 
