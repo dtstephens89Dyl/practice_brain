@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithServices, testServices } from '../test/services';
 import { Library } from './Library';
 
@@ -137,5 +137,72 @@ describe('Library: edit an item', () => {
 
     expect(screen.getByText('Give it a name.')).toBeInTheDocument();
     expect(await services.repositories.items.get(created.id)).toEqual(created);
+  });
+});
+
+describe('Library: remove an item', () => {
+  async function openItem() {
+    const user = userEvent.setup();
+    const services = testServices();
+    const item = await services.repositories.items.create({
+      name: 'A Dorian',
+      type: 'scale',
+      status: 'known',
+      keys: [],
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+    await user.click(await screen.findByRole('button', { name: 'A Dorian' }));
+    return { user, services, item };
+  }
+
+  it('removing asks for confirmation', async () => {
+    const { user, services, item } = await openItem();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      'Remove A Dorian from your library? Past sessions keep their history.',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await services.repositories.items.get(item.id)).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('Removed A Dorian.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'A Dorian' })).not.toBeInTheDocument();
+    const stored = await services.repositories.items.get(item.id, { includeDeleted: true });
+    expect(stored?.deletedAt).toBeDefined();
+  });
+
+  it('undo restores a removed item', async () => {
+    const { user, services, item } = await openItem();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await screen.findByRole('button', { name: 'A Dorian' })).toBeInTheDocument();
+    expect(screen.queryByText('Removed A Dorian.')).not.toBeInTheDocument();
+    expect((await services.repositories.items.get(item.id))?.deletedAt).toBeUndefined();
+  });
+
+  it('the undo note goes after 10 seconds', async () => {
+    const { user } = await openItem();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+      await screen.findByText('Removed A Dorian.');
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(screen.queryByText('Removed A Dorian.')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

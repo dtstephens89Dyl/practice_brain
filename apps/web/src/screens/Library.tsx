@@ -1,7 +1,9 @@
 import { daysSincePlayed, type Item, type NewItem } from '@practice-brain/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
+import { Toast } from '../components/Toast';
 import { ItemEditor } from './ItemEditor';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
@@ -28,6 +30,10 @@ export function Library() {
   const { repositories, now } = useServices();
   const [items, setItems] = useState<Item[] | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
+  const [confirming, setConfirming] = useState(false);
+  const [removed, setRemoved] = useState<Item | null>(null);
+  const dismissToast = useCallback(() => setRemoved(null), []);
+  const cancelRemove = useCallback(() => setConfirming(false), []);
 
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -60,6 +66,20 @@ export function Library() {
     setMode({ kind: 'list' });
   }
 
+  async function remove(item: Item) {
+    await repositories.items.delete(item.id);
+    setConfirming(false);
+    setRemoved(item);
+    reload();
+    setMode({ kind: 'list' });
+  }
+
+  async function undoRemove(item: Item) {
+    await repositories.items.restore(item.id);
+    setRemoved(null);
+    reload();
+  }
+
   if (mode.kind === 'edit') {
     const { item } = mode;
     return (
@@ -69,7 +89,16 @@ export function Library() {
           initial={item}
           onSave={(next) => save(item.id, next)}
           onCancel={() => setMode({ kind: 'list' })}
+          onRemove={() => setConfirming(true)}
         />
+        {confirming && (
+          <ConfirmDialog
+            message={`Remove ${item.name} from your library? Past sessions keep their history.`}
+            confirmLabel="Remove"
+            onConfirm={() => void remove(item)}
+            onCancel={cancelRemove}
+          />
+        )}
       </main>
     );
   }
@@ -113,6 +142,16 @@ export function Library() {
             </li>
           ))}
         </ul>
+      )}
+
+      {removed !== null && (
+        <Toast
+          key={removed.id}
+          message={`Removed ${removed.name}.`}
+          actionLabel="Undo"
+          onAction={() => void undoRemove(removed)}
+          onDismiss={dismissToast}
+        />
       )}
     </main>
   );

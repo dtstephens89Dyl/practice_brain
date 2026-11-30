@@ -135,3 +135,14 @@ describe('generator: weighted random with staleness rotation', () => {
     expect(map.get('b')).toBe('struggled');
   });
 });
+
+describe('generator and deleted items', () => {
+  it('generator ignores deleted items', () => {
+    const live = storedItem({ status: 'known', daysAgo: 20 });
+    const gone = storedItem({ status: 'known', daysAgo: 40, deletedAt: '2026-11-29T09:00:00.000Z' });
+    for (let seed = 0; seed < 20; seed++) {
+      const r = generateSession({ items: [live, gone], mode: 'just-play', lengthMinutes: 15, now, seed });
+      expect(ids(r)).toEqual([live.id]);
+    }
+  });
+});
