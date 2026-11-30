@@ -3,6 +3,7 @@ import {
   NOTE_MAX_LENGTH,
   actualSeconds,
   atGoal,
+  firstUnloggedIndex,
   initialSessionState,
   nailedSuggestion,
   nudgeTempo,
@@ -36,7 +37,16 @@ interface Loaded {
   items: Map<string, Item>;
 }
 
-export function SessionScreen({ sessionId, onExit }: { sessionId: string; onExit: () => void }) {
+export function SessionScreen({
+  sessionId,
+  onExit,
+  wrapUp = false,
+}: {
+  sessionId: string;
+  onExit: () => void;
+  /** Open straight at the wrap-up, for a session ended from Home. */
+  wrapUp?: boolean;
+}) {
   const { repositories } = useServices();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -56,7 +66,7 @@ export function SessionScreen({ sessionId, onExit }: { sessionId: string; onExit
   }, [repositories, sessionId]);
 
   if (loaded === null) return null;
-  return <RunningSession {...loaded} onExit={onExit} />;
+  return <RunningSession {...loaded} onExit={onExit} wrapUp={wrapUp} />;
 }
 
 function RunningSession({
@@ -64,7 +74,8 @@ function RunningSession({
   entries,
   items: loadedItems,
   onExit,
-}: Loaded & { onExit: () => void }) {
+  wrapUp,
+}: Loaded & { onExit: () => void; wrapUp: boolean }) {
   const { now, repositories } = useServices();
   const [items, setItems] = useState(loadedItems);
   /** The pencil suggestion after Nailed it, shown until the next item. */
@@ -87,8 +98,12 @@ function RunningSession({
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
 
+  // A resumed session picks up in Ready at its first unlogged entry.
   const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
-    initialSessionState(es.map((e) => e.plannedSeconds)),
+    initialSessionState(
+      es.map((e) => e.plannedSeconds),
+      wrapUp ? es.length : firstUnloggedIndex(es),
+    ),
   );
   const [clock, setClock] = useState(() => now().getTime());
 
@@ -192,6 +207,16 @@ function RunningSession({
       const next = await repositories.items.update(item.id, { lastNote: text });
       setItems((m) => new Map(m).set(next.id, next));
     })();
+  }
+
+  async function finish() {
+    if (session.status === 'in-progress') {
+      await repositories.sessions.update(session.id, {
+        status: 'completed',
+        endedAt: now().toISOString(),
+      });
+    }
+    onExit();
   }
 
   function startItem() {
@@ -408,7 +433,7 @@ function RunningSession({
 
       <footer className="session__actions" aria-label="Actions">
         {state.phase === 'wrap-up' && (
-          <button type="button" className="key key--primary action" onClick={onExit}>
+          <button type="button" className="key key--primary action" onClick={() => void finish()}>
             Finish
           </button>
         )}

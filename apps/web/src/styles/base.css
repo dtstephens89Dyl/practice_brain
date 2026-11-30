@@ -98,3 +98,15 @@ h2 {
   opacity: 0;
   pointer-events: none;
 }
+
+.resume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+
+.resume__actions {
+  display: flex;
+  gap: var(--space-3);
+}
