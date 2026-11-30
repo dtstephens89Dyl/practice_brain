@@ -20,8 +20,8 @@ Merge the first story into `main`, then branch the second from the updated `main
 
 "Squash and merge" turns a story's commits into one new commit on `main`. Any open branch that started from the old `main`, or from that story's branch, still holds the original commits, so GitHub shows a merge conflict after every merge even when nothing really clashes.
 
-1. **At most two story PRs open at once:** the one ready for review and the next one. Further stories wait on a local branch until a PR merges.
-2. **Right after a PR merges, update every open story branch:** `git fetch origin main && git merge origin/main`, keep the branch's side for its own story's files, run typecheck, lint and tests, and push. Merge, don't rebase, so nothing is force-pushed. Claude does this as soon as it sees the merge.
+1. **One story PR open at a time.** The next story is built on a local branch while the open PR is reviewed, but its PR only opens after the open one merges. Two open PRs that touch the same files will conflict as soon as one is squash-merged, even when they were up to date a minute earlier.
+2. **Right after a PR merges, bring the next branch up to date, then open its PR:** `git fetch origin main && git merge origin/main`, keep the branch's side for its own story's files, run typecheck, lint and tests, and push. Merge, don't rebase, so nothing is force-pushed. Claude does this as soon as it sees the merge.
 3. **Merge chained PRs in order.** A PR that says "branched from #NN" merges after #NN.
 4. **Before reviewing a PR, check it says "No conflicts with base branch".** If it doesn't, ask for the update in step 2 rather than resolving it in the GitHub editor.
 
