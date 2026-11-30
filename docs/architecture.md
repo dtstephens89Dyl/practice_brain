@@ -134,6 +134,7 @@ generateSession(input: {
   now: Date;
   seed: number;
   slotMinutes?: number;      // default 5
+  lastOutcomes?: Map<UUID, Outcome>; // each item's most recent logged outcome, from latestOutcomes(entries)
 }): {
   entries: { itemId: UUID; plannedSeconds: number }[];
   requested: { known: number; learning: number };
@@ -152,7 +153,8 @@ Rules:
    - `days = whole days since lastPlayedAt`, or 30 if never played; capped at 30.
    - `weight = 1 + days`.
    - ×1.5 if the item's most recent logged outcome was `struggled`.
-   - Items with `days ≥ 14` are **stale**. Every stale item in a pool is picked before any non-stale item in that pool, most stale first, until the pool's slots are full.
+   - Items with `days ≥ 14` are **stale**. Every stale item in a pool is picked before any non-stale item in that pool, most stale first, until the pool's slots are full. "Most stale" uses the real, uncapped days (never played counts as 30); ties break by the seed.
+   - The item's last outcome is not stored on the item: the caller passes `lastOutcomes`, built with `latestOutcomes(entries)` (latest by `updatedAt`).
 6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up). The rest are shuffled with the same seeded RNG.
 7. **Determinism.** The same input and seed always produce the same output. Reshuffle = same input with a new seed.
 8. **Empty library.** Returns zero entries and the UI shows an empty state.
