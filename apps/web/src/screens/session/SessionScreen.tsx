@@ -45,6 +45,9 @@ export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] =
   { outcome: 'skipped', label: 'Skip', shortcut: '4' },
 ];
 
+/** How far ↑ and ↓ scroll an open score (NOT-9). */
+export const SCORE_SCROLL_PX = 160;
+
 /** How long the Logging state stays before moving on by itself. */
 export const LOGGING_MS = 4000;
 
@@ -276,6 +279,8 @@ function RunningSession({
       : item?.score;
   /** SES-11: a from-memory item hides its score until Peek. */
   const hidden = score !== undefined && item?.fromMemory === true && !peeks.has(state.index);
+  /** NOT-9: with the score open, the sheet's other lines make room for it. */
+  const scoreMode = score !== undefined && !hidden && scoreOpen;
   const scoreToggle = (
     <button
       type="button"
@@ -394,6 +399,10 @@ function RunningSession({
       if (p === 'ready') startItem();
       else if (p === 'up-next') nextItemNow();
       else togglePause();
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && scoreOpen) {
+      // NOT-9: ↑ and ↓ scroll an open score inside its own area.
+      const area = document.querySelector('.session__score .score__viewport');
+      if (area !== null) area.scrollTop += e.key === 'ArrowDown' ? SCORE_SCROLL_PX : -SCORE_SCROLL_PX;
     } else if (e.key === 'ArrowLeft') {
       nudge(-1);
     } else if (e.key === 'ArrowRight') {
@@ -531,17 +540,23 @@ function RunningSession({
         </section>
       ) : (
         <section className="session__main">
-          <article className="sheet session__sheet" aria-label="Item">
-            {item !== undefined && <StatusChip status={item.status} />}
-            <h1 className="session__name">{item?.name}</h1>
-            {warmUp && <p className="session__warmup label">Warm-up · {WARM_UP_PERCENT}%</p>}
-            {focus !== undefined && <p className="session__focus">{focus}</p>}
-            {item !== undefined && entryKey !== undefined && (
-              <p className="session__key">Key {keyLabel(item, entryKey)}</p>
-            )}
-            {item !== undefined && item.tags.length > 0 && (
-              <p className="session__tags">{item.tags.join(' · ')}</p>
-            )}
+          <article
+            className={`sheet session__sheet${scoreMode ? ' session__sheet--score' : ''}`}
+            aria-label="Item"
+          >
+            {/* The item's lines; one compact row while the score is open (NOT-9). */}
+            <div className="session__head">
+              {item !== undefined && <StatusChip status={item.status} />}
+              <h1 className="session__name">{item?.name}</h1>
+              {warmUp && <p className="session__warmup label">Warm-up · {WARM_UP_PERCENT}%</p>}
+              {focus !== undefined && <p className="session__focus">{focus}</p>}
+              {item !== undefined && entryKey !== undefined && (
+                <p className="session__key">Key {keyLabel(item, entryKey)}</p>
+              )}
+              {!scoreMode && item !== undefined && item.tags.length > 0 && (
+                <p className="session__tags">{item.tags.join(' · ')}</p>
+              )}
+            </div>
             {noteOpen ? (
               <input
                 className="pencil-note pencil-note__field"
@@ -561,7 +576,7 @@ function RunningSession({
                 }}
                 onBlur={saveNote}
               />
-            ) : notes.has(state.index) ? (
+            ) : scoreMode ? null : notes.has(state.index) ? (
               <p className="pencil-note">{notes.get(state.index)}</p>
             ) : suggestion !== undefined ? (
               <p className="pencil-note">{suggestion}</p>
@@ -570,12 +585,12 @@ function RunningSession({
             ) : (
               item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
             )}
-            {canNote && !noteOpen && (
+            {canNote && !noteOpen && !scoreMode && (
               <button type="button" className="link session__add-note" onClick={openNote}>
                 {notes.has(state.index) ? 'Edit note' : '+ note'}
               </button>
             )}
-            {canNote && !noteOpen && notes.has(state.index) && (
+            {canNote && !noteOpen && !scoreMode && notes.has(state.index) && (
               <button
                 type="button"
                 className="link session__add-note"
@@ -585,7 +600,7 @@ function RunningSession({
                 {item?.focus === notes.get(state.index) ? 'Next focus set' : 'Use as next focus'}
               </button>
             )}
-            {canNote && !noteOpen && (
+            {canNote && !noteOpen && !scoreMode && (
               <button
                 type="button"
                 className="link session__add-note"

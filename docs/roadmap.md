@@ -13,7 +13,7 @@ Every story, with acceptance criteria and named tests, is in [user-stories-next.
 | --- | --- | --- | --- |
 | **0.2 Tidy the basics** | Fix what got in the way on first use | FND-5, LIB-6, LIB-7, LIB-8, LIB-9, LIB-10, NOT-5, FND-6 | Feedback 1, 3, 7–10, 13 |
 | **0.3 Practise with intent** | Make every slot about one thing | SES-9, SES-10, GEN-6, SES-11 | Research A, H, F, G |
-| **0.4 Smarter sessions** | A generator that knows keys, due dates and filters | GEN-7, GEN-8, GEN-9, GEN-10 | Feedback 7, 11; research D |
+| **0.4 Smarter sessions** | A generator that knows keys, due dates and filters | GEN-7, GEN-8, NOT-9, GEN-9, GEN-10 | Feedback 7, 11; research D |
 | **0.5 See real progress** | Clean tempo, total time, and a Progress tab | SES-12, PRG-5, PRG-6, PRG-7, PRG-8, PRG-9 | Feedback 2, 4; research C |
 | **0.6 Problem spots** | Turn the bars that go wrong into their own items | NOT-6, NOT-7, NOT-8 | Research B |
 | **Later: Account and sync** | Sign in, and the same library on every device | ACC-1, ACC-2, ACC-3 | Feedback 3 |

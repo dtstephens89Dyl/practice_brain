@@ -177,6 +177,11 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | Page Up or pedal left | Pause |
 | N | Add a pencil note |
 | P | Peek at a from-memory score (shows it for the rest of the item) |
+| ↑ / ↓ | Scroll an open score inside its own area |
+
+### The score on the sheet (NOT-9)
+
+With the score open, the item's lines (chip, name at 48 px, warm-up, focus, key at 22 px) close up into one row at the top of the sheet, tags and pencil-note links step aside until it closes, and the score takes the rest of the sheet. A long score scrolls inside that area only; the page and the other three zones never move. During playback the area follows the cursor. "−" and "+" on the score row zoom 75 / 100 / 125 / 150% (remembered on this device), always drawn to the sheet's width.
 
 ## Accessibility at a distance
 

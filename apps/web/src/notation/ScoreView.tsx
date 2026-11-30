@@ -2,6 +2,7 @@ import { playbackSpeed } from '@practice-brain/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadAlphaTab, type AlphaTabModule } from './alphatab';
 import { plainScoreError } from './scoreError';
+import { readZoom, stepZoom, writeZoom, type ScoreZoom } from './zoom';
 
 type Api = InstanceType<AlphaTabModule['AlphaTabApi']>;
 
@@ -41,6 +42,11 @@ export function ScoreView({
   controls,
 }: ScoreViewProps) {
   const host = useRef<HTMLDivElement>(null);
+  /** The score's own scroll area (NOT-9): long scores scroll here, never the page. */
+  const viewport = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<ScoreZoom>(readZoom);
+  /** The zoom alphaTab was created with, so the first render isn't repeated. */
+  const createdZoom = useRef(zoom);
   const api = useRef<Api | null>(null);
   const tracksCallback = useRef(onTracks);
   /** Whether this view has a player; fixed when alphaTab is created. */
@@ -60,7 +66,7 @@ export function ScoreView({
   useEffect(() => {
     let live = true;
     void loadAlphaTab().then((alphaTab) => {
-      if (!live || host.current === null) return;
+      if (!live || host.current === null || viewport.current === null) return;
       const ink = token('--ink');
       const soft = token('--ink-soft');
       const instance = new alphaTab.AlphaTabApi(host.current, {
@@ -75,12 +81,14 @@ export function ScoreView({
               playerMode: 'EnabledSynthesizer',
               soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
               enableCursor: true,
-              // The cursor follows the notes; the page itself never scrolls.
-              scrollMode: 'Off',
+              // The score's own area follows the cursor; the page never scrolls.
+              scrollMode: 'Continuous',
+              scrollElement: viewport.current,
             }
           : { playerMode: 'Disabled' },
         display: {
           staveProfile: alphaTab.StaveProfile.ScoreTab,
+          scale: createdZoom.current / 100,
           resources: {
             mainGlyphColor: ink,
             secondaryGlyphColor: soft,
@@ -144,6 +152,22 @@ export function ScoreView({
     if (!allowed && playable.current) api.current?.stop();
   }, [allowed]);
 
+  // Zooming redraws the score at the new scale, still fitted to the width.
+  useEffect(() => {
+    const instance = api.current;
+    if (!ready || instance === null || zoom === createdZoom.current) return;
+    createdZoom.current = zoom;
+    instance.settings.display.scale = zoom / 100;
+    instance.updateSettings();
+    instance.render();
+  }, [ready, zoom]);
+
+  function changeZoom(direction: 1 | -1) {
+    const next = stepZoom(zoom, direction);
+    setZoom(next);
+    writeZoom(next);
+  }
+
   function togglePlay() {
     const instance = api.current;
     if (instance === null) return;
@@ -153,36 +177,59 @@ export function ScoreView({
 
   return (
     <div className="score">
-      {(playback !== undefined || controls !== undefined) && (
-        <div className="score__controls">
-          {controls}
-          {playback !== undefined && (
-            <button
-              type="button"
-              className="key key--quiet score__play"
-              aria-pressed={playing}
-              disabled={!playerReady || error !== null || (!allowed && !playing)}
-              onClick={togglePlay}
-            >
-              {playing ? 'Stop' : 'Play'}
-            </button>
-          )}
-          {playback !== undefined && tempo !== undefined && (
-            <span className="score__tempo">{tempo} bpm</span>
-          )}
-        </div>
-      )}
+      <div className="score__controls">
+        {controls}
+        {playback !== undefined && (
+          <button
+            type="button"
+            className="key key--quiet score__play"
+            aria-pressed={playing}
+            disabled={!playerReady || error !== null || (!allowed && !playing)}
+            onClick={togglePlay}
+          >
+            {playing ? 'Stop' : 'Play'}
+          </button>
+        )}
+        {playback !== undefined && tempo !== undefined && (
+          <span className="score__tempo">{tempo} bpm</span>
+        )}
+        <span className="score__zoom">
+          <button
+            type="button"
+            className="key key--quiet"
+            aria-label="Zoom out"
+            disabled={zoom === stepZoom(zoom, -1)}
+            onClick={() => changeZoom(-1)}
+          >
+            −
+          </button>
+          <span className="score__zoom-level" aria-live="polite">
+            {zoom}%
+          </span>
+          <button
+            type="button"
+            className="key key--quiet"
+            aria-label="Zoom in"
+            disabled={zoom === stepZoom(zoom, 1)}
+            onClick={() => changeZoom(1)}
+          >
+            +
+          </button>
+        </span>
+      </div>
       {error !== null && (
         <p className="score__error" role="status">
           {error}
         </p>
       )}
-      <div
-        ref={host}
-        className={`score__surface${error !== null ? ' score__surface--hidden' : ''}`}
-        role="img"
-        aria-label={label}
-      />
+      <div ref={viewport} className="score__viewport" data-testid="score-viewport">
+        <div
+          ref={host}
+          className={`score__surface${error !== null ? ' score__surface--hidden' : ''}`}
+          role="img"
+          aria-label={label}
+        />
+      </div>
     </div>
   );
 }

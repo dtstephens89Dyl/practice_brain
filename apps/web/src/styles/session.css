@@ -326,9 +326,21 @@
 
 .session__score {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-height: 0;
   overflow: hidden;
+}
+
+/* NOT-9: in a session the score fills its zone and scrolls inside it. */
+.session__score .score {
+  flex: 1;
+  height: 100%;
+}
+
+.session__score .score__viewport {
+  max-height: none;
 }
 
 /* The tempo readout already shows the playback tempo at stand size. */
@@ -345,5 +357,36 @@
 }
 
 .session__memory .label {
+  font-size: 22px;
+}
+
+/*
+ * NOT-9: with the score open, the item's lines tighten up and the score takes
+ * the rest of the sheet. Notes and tags come back when the score closes.
+ */
+.session__sheet--score {
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+}
+
+.session__head {
+  display: contents;
+}
+
+.session__sheet--score .session__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+
+.session__sheet--score .session__name {
+  /* The design bible's floor for the item name. */
+  font-size: 48px;
+}
+
+.session__sheet--score .session__focus,
+.session__sheet--score .session__key {
   font-size: 22px;
 }
