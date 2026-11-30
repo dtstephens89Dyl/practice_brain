@@ -19,6 +19,7 @@ import {
   type ItemType,
   type NewItem,
   type PositionSystem,
+  type Tonality,
   type ScaleId,
   type ScoreFormat,
   type ScoreRef,
@@ -29,7 +30,7 @@ import { ChipPicker } from '../components/ChipPicker';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
 import { generatedSource } from '../notation/generatedSource';
-import { TYPE_LABELS } from './labels';
+import { TONALITY_LABELS, TYPE_LABELS } from './labels';
 
 /** A score file chosen in the editor, not yet stored. */
 export interface ScoreUpload {
@@ -53,6 +54,8 @@ interface FormValues {
   /** Stored spellings (ASCII); names that are not keys are kept as typed. */
   keys: string[];
   currentKey: string;
+  /** Songs only; '' until chosen. */
+  tonality: Tonality | '';
   tempo: string;
   targetTempo: string;
   tags: string;
@@ -71,6 +74,7 @@ const EMPTY: FormValues = {
   status: 'learning',
   keys: [],
   currentKey: '',
+  tonality: '',
   tempo: '',
   targetTempo: '',
   tags: '',
@@ -94,6 +98,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     status: item.status ?? 'learning',
     keys: sortKeys(cleanKeys(item.keys ?? [])),
     currentKey: item.currentKey === undefined ? '' : readKey(item.currentKey),
+    tonality: item.tonality ?? '',
     tempo: item.tempo?.toString() ?? '',
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: (item.tags ?? []).join(', '),
@@ -126,6 +131,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     status: v.status,
     keys: v.keys,
     currentKey: v.currentKey === '' ? undefined : v.currentKey,
+    tonality: v.type === 'song' && v.tonality !== '' ? v.tonality : undefined,
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
     tags: splitList(v.tags),
@@ -376,6 +382,31 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
               <p className="field__error" id={`${id}-keys-error`}>
                 Not a key: {notKeys.join(', ')}
               </p>
+            )}
+
+            {values.type === 'song' && (
+              <fieldset
+                className="field"
+                aria-invalid={errors.tonality !== undefined}
+                aria-describedby={errors.tonality !== undefined ? `${id}-tonality-error` : undefined}
+              >
+                <legend>Major or minor</legend>
+                <div className="segmented">
+                  {(['major', 'minor'] as const).map((t) => (
+                    <label key={t}>
+                      <input
+                        type="radio"
+                        name={`${id}-tonality`}
+                        value={t}
+                        checked={values.tonality === t}
+                        onChange={() => set('tonality', t)}
+                      />
+                      {TONALITY_LABELS[t]}
+                    </label>
+                  ))}
+                </div>
+                {error('tonality')}
+              </fieldset>
             )}
 
             <div className="editor__row">

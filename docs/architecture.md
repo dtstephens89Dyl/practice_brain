@@ -69,6 +69,7 @@ interface Item {
   status: ItemStatus;
   keys: string[];            // keys this item is practised in, e.g. ["A", "Bb", "F#"]; may be empty. Stored ASCII, picker order (LIB-6)
   currentKey?: string;       // key for the next session; one of keys when keys is non-empty
+  tonality?: 'major' | 'minor'; // songs only (LIB-7); the editor requires it for songs, shown after the key: "E minor"
   tempo?: number;            // current working bpm, 20–400
   targetTempo?: number;      // goal bpm; expected for Learning items
   tags: string[];            // technique tags, e.g. ["alt picking"]
