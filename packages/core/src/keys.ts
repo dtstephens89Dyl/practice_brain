@@ -9,6 +9,11 @@ export type KeyName = (typeof SCALE_KEYS)[number];
 /** The keys the picker offers, in picker order. */
 export const KEYS: readonly KeyName[] = SCALE_KEYS;
 
+/** The keys a new scale starts with (LIB-10): one spelling of each of the 12 notes, from C. */
+export const SCALE_DEFAULT_KEYS: readonly KeyName[] = [
+  'C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B',
+];
+
 /** A key or note name with ♯ and ♭, e.g. "Bb" → "B♭". Other text is returned as is. */
 export function formatKey(key: string): string {
   return /^[A-G][#b]*$/.test(key) ? key.slice(0, 1) + key.slice(1).replace(/#/g, '♯').replace(/b/g, '♭') : key;

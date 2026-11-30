@@ -13,6 +13,8 @@ describe('Library: add an item', () => {
     expect(screen.getByRole('radio', { name: '◐ Learning' })).toBeChecked();
     await user.type(screen.getByLabelText('Name'), 'A Dorian, position 5');
     const keys = screen.getByRole('group', { name: 'Keys' });
+    // A new scale starts with every key (LIB-10); keep only A and D.
+    for (const b of within(keys).getAllByRole('button', { pressed: true })) await user.click(b);
     await user.click(within(keys).getByRole('button', { name: 'A' }));
     await user.click(within(keys).getByRole('button', { name: 'D' }));
     await user.type(screen.getByLabelText('Tempo (bpm)'), '96');
@@ -320,6 +322,9 @@ describe('Library: keys', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(screen.getByLabelText('Name'), 'Mixolydian run');
+    await user.selectOptions(screen.getByLabelText('Type'), 'Lick');
+    for (const b of within(screen.getByRole('group', { name: 'Keys' })).getAllByRole('button', { pressed: true }))
+      await user.click(b);
     const keys = screen.getByRole('group', { name: 'Keys' });
     expect(within(keys).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B',
@@ -331,7 +336,7 @@ describe('Library: keys', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const list = await screen.findByRole('list', { name: 'Library items' });
-    expect(within(list).getByText('Scale · B♭')).toBeInTheDocument();
+    expect(within(list).getByText('Lick · B♭')).toBeInTheDocument();
     const [saved] = await services.repositories.items.list();
     expect(saved).toMatchObject({ keys: ['C#', 'Bb'], currentKey: 'Bb' });
   });
@@ -396,7 +401,7 @@ describe('Library: genre', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const list = await screen.findByRole('list', { name: 'Library items' });
-    expect(within(list).getByText('Lick · Blues')).toBeInTheDocument();
+    expect(within(list).getByText('Lick · Blues · C')).toBeInTheDocument();
     const [saved] = await services.repositories.items.list();
     expect(saved?.genre).toBe('Blues');
   });

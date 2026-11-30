@@ -1,6 +1,7 @@
 import {
   ITEM_TYPES,
   KEYS,
+  SCALE_DEFAULT_KEYS,
   SCALES,
   SCALE_KEYS,
   SCORE_FILE_ACCEPT,
@@ -78,7 +79,8 @@ const EMPTY: FormValues = {
   name: '',
   type: 'scale',
   status: 'learning',
-  keys: [],
+  // The default type is Scale, and a new scale starts with every key (LIB-10).
+  keys: [...SCALE_DEFAULT_KEYS],
   currentKey: '',
   tonality: '',
   genre: '',
@@ -372,7 +374,18 @@ export function ItemEditor({
                 <select
                   id={`${id}-type`}
                   value={values.type}
-                  onChange={(e) => set('type', e.target.value as ItemType)}
+                  onChange={(e) => {
+                    const type = e.target.value as ItemType;
+                    setValues((v) => ({
+                      ...v,
+                      type,
+                      // A new item switched to Scale with no keys gets every key.
+                      keys:
+                        initial === undefined && type === 'scale' && v.keys.length === 0
+                          ? [...SCALE_DEFAULT_KEYS]
+                          : v.keys,
+                    }));
+                  }}
                 >
                   {ITEM_TYPES.map((t) => (
                     <option key={t} value={t}>
