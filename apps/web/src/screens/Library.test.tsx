@@ -16,7 +16,7 @@ describe('Library: add an item', () => {
     await user.click(within(keys).getByRole('button', { name: 'A' }));
     await user.click(within(keys).getByRole('button', { name: 'D' }));
     await user.type(screen.getByLabelText('Tempo (bpm)'), '96');
-    await user.type(screen.getByLabelText('Technique tags'), 'alt picking');
+    await user.type(screen.getByLabelText('Add tag'), 'Alt picking{Enter}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const list = await screen.findByRole('list', { name: 'Library items' });

@@ -72,7 +72,7 @@ interface Item {
   tonality?: 'major' | 'minor'; // songs only (LIB-7); the editor requires it for songs, shown after the key: "E minor"
   tempo?: number;            // current working bpm, 20–400
   targetTempo?: number;      // goal bpm; expected for Learning items
-  tags: string[];            // technique tags, e.g. ["alt picking"]
+  tags: string[];            // technique tags, lowercase, trimmed, no repeats (LIB-8); presets are TECHNIQUE_TAGS in core
   lastNote?: string;         // latest pencil note, ≤ 60 chars
   score?: ScoreRef;          // optional notation attachment
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
