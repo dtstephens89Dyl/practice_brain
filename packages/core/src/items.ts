@@ -70,6 +70,8 @@ export function normalizeItem<T extends NewItem>(item: T): T {
   const genre = cleanGenre(out.genre);
   if (genre === undefined) delete out.genre;
   else out.genre = genre;
+  // From memory needs a score to hide (SES-11).
+  if (out.fromMemory !== true || out.score === undefined) delete out.fromMemory;
   // Only songs carry a tonality (LIB-7).
   if (out.type !== 'song' || out.tonality === undefined) delete out.tonality;
   return out;

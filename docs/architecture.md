@@ -77,6 +77,7 @@ interface Item {
   focus?: string;            // one specific target, ≤ 80 chars (SES-9); shown under the name in a session
   lastNote?: string;         // latest pencil note, ≤ 60 chars
   score?: ScoreRef;          // optional notation attachment
+  fromMemory?: boolean;      // hide the score in sessions until Peek (SES-11); dropped without a score
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
   statusChangedAt?: ISODate; // when status last changed (for Learning → Known KPI)
   createdAt: ISODate;
@@ -123,6 +124,7 @@ interface SessionEntry {
   focus?: string;            // the item's focus when this entry was played (SES-9)
   warmUp?: boolean;          // the Known warm-up at position 0 (GEN-6)
   tension?: boolean;         // marked Tension on the note sheet (GEN-6)
+  peeked?: boolean;          // a from-memory score was shown with Peek (SES-11)
   createdAt: ISODate;
   updatedAt: ISODate;
   deletedAt?: ISODate;
@@ -211,6 +213,8 @@ Score files (NOT-2): the Score tab accepts `.gp`, `.gpx`, `.gp5`, `.musicxml` an
 Generated scales (NOT-3): core `scales.ts` spells a scale in a key (letter by letter, so F major has B flat, never A sharp) and fingers one octave, root to root, up and back down, on a standard-tuned guitar. Scales: Major, Natural minor, Dorian, Mixolydian, Harmonic minor, Major and Minor pentatonic, Blues. Keys: the 17 common root names (C, C#, Db … B). Positions: CAGED 1–5 for every scale, and three notes per string 1–7 for seven-note scales. Position 1 starts on the root on the low E string. CAGED position p is a five-fret window starting on scale degree round((p − 1) · n / 5) on the low E (for a pentatonic, the five boxes in turn); each pitch is played once, on the lowest string that has it. Three-per-string position p starts on degree p and puts three notes on each string. If a shape would need a fret below the nut it moves up an octave, so every fret is 0–24. `scaleTex` writes it as eighth notes in bars of 4/4 (rests fill the last bar), with a title, the position as subtitle and the key signature of the parent seven-note scale. Scale items get a "Generate a scale" picker on the Score tab (key defaults to the item's current or first key); the saved link is `{ kind: 'generated-scale', scale, key, position, system? }` (no `system` means CAGED), and changing the key regenerates the notation.
 
 Backups (FND-6): Settings has "Export backup" and "Import backup". Export reads every record from all four tables, soft-deleted ones included, through `repositories.backup.exportAll()`, and core's `toBackup` writes a `BackupV1` file (`format: 'practice-brain-backup'`, `version: 1`, `exportedAt`, the four tables, score bytes as base64) named `practice-brain-backup-YYYY-MM-DD.json`. Import parses the JSON with core's pure `parseBackup`, which refuses anything that isn't a backup or comes from a newer version, shows what it holds ("42 items, 118 sessions, 6 score files", live records), and after a confirm calls `repositories.backup.replaceAll()`, which clears and rewrites all four tables in one transaction, keeping ids and timestamps. The date of the last export is kept in `localStorage` on this device ("Last exported 12 Nov" or "Never exported").
+
+From memory (SES-11): the Score tab offers "Play from memory" once the item has a score. In a session such an item's score area says "From memory" with a Peek key (P); Peek shows the score for the rest of the entry and marks the entry `peeked`. `fromMemoryCount(items, entries)` in core gives "From memory: 5 of 8" for the Progress tab (PRG-9): items set to from memory, and those whose latest played entry (skips ignored) was Nailed or Done without a peek.
 
 Importing scores (NOT-5): "Import scores" in the Library takes several `.gp`, `.gpx`, `.gp5`, `.musicxml` and `.xml` files at once. Each file is checked with `validateScoreFile` (type, 10 MB), then read with alphaTab's `ScoreLoader` (`notation/readScore.ts`, mocked in tests) for its title and tempo. A readable file becomes a Learning song (`importedSong`: named after the score's title, else the file name without its extension; tempo from the score when it is 20–400) with the file stored in `scoreFiles` and linked on track 1. Files that fail are skipped, and `importSummary` reports "Imported 4 songs. Skipped 1: notes.pdf (That file type isn't supported)."
 

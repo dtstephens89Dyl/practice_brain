@@ -335,3 +335,15 @@
 .session__score .score__tempo {
   display: none;
 }
+
+/* SES-11: the score is hidden for a from-memory item until Peek. */
+.session__memory {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.session__memory .label {
+  font-size: 22px;
+}

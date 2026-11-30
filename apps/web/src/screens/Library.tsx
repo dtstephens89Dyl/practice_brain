@@ -174,6 +174,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
       tonality: undefined,
       genre: undefined,
       focus: undefined,
+      fromMemory: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,

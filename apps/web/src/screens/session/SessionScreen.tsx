@@ -1,6 +1,7 @@
 import {
   BREAK_MESSAGE,
   BREAK_SECONDS,
+  FROM_MEMORY_LABEL,
   MODE_LABELS,
   TENSION_REMINDER,
   WARM_UP_PERCENT,
@@ -133,6 +134,8 @@ function RunningSession({
   const [tensions, setTensions] = useState<ReadonlySet<number>>(new Set());
   /** When the mid-session break started (epoch ms), or 'done' once it's over. */
   const [breakAt, setBreakAt] = useState<number | 'done'>();
+  /** Entries whose from-memory score was shown with Peek, by index (SES-11). */
+  const [peeks, setPeeks] = useState<ReadonlySet<number>>(new Set());
 
   // A resumed session picks up in Ready at its first unlogged entry.
   const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
@@ -261,6 +264,8 @@ function RunningSession({
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
   /** The item's score (typed alphaTex or an attached file), if it has one. */
   const score = item?.score;
+  /** SES-11: a from-memory item hides its score until Peek. */
+  const hidden = score !== undefined && item?.fromMemory === true && !peeks.has(state.index);
   const scoreToggle = (
     <button
       type="button"
@@ -310,6 +315,14 @@ function RunningSession({
     });
     if (state.phase === 'logging') setHoldKey((k) => k + 1);
     track(repositories.sessions.updateEntry(entry.id, { tension: on ? true : undefined }));
+  }
+
+  /** SES-11: shows the score for the rest of the entry and marks it peeked. */
+  function peek() {
+    if (!hidden || entry === undefined || state.phase === 'wrap-up' || onBreak) return;
+    setPeeks((set) => new Set(set).add(state.index));
+    setScoreOpen(true);
+    track(repositories.sessions.updateEntry(entry.id, { peeked: true }));
   }
 
   /** SES-9: the note becomes the item's focus from its next entry on. */
@@ -388,6 +401,8 @@ function RunningSession({
       togglePause();
     } else if (e.key === 'n' || e.key === 'N') {
       openNote();
+    } else if (e.key === 'p' || e.key === 'P') {
+      peek();
     } else {
       handled = false;
     }
@@ -570,8 +585,16 @@ function RunningSession({
                 Tension
               </button>
             )}
-            {score !== undefined && !scoreOpen && scoreToggle}
-            {score !== undefined && scoreOpen && (
+            {hidden && (
+              <p className="session__memory">
+                <span className="label">{FROM_MEMORY_LABEL}</span>
+                <button type="button" className="key key--quiet" onClick={peek}>
+                  Peek
+                </button>
+              </p>
+            )}
+            {score !== undefined && !hidden && !scoreOpen && scoreToggle}
+            {score !== undefined && !hidden && scoreOpen && (
               <div className="session__score">
                 <ItemScore
                   key={state.index}

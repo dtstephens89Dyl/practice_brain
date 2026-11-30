@@ -75,6 +75,8 @@ interface FormValues {
   scaleKey: string;
   /** Position as "system:number", e.g. "caged:1" or "3nps:4". */
   scalePosition: string;
+  /** Hide the score in sessions until Peek (SES-11). */
+  fromMemory: boolean;
 }
 
 const EMPTY: FormValues = {
@@ -94,6 +96,7 @@ const EMPTY: FormValues = {
   scale: '',
   scaleKey: 'A',
   scalePosition: 'caged:1',
+  fromMemory: false,
 };
 
 /** The generator's key: the item's current or first key when it is one, else A. */
@@ -117,6 +120,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: cleanTags(item.tags ?? []),
     scoreTex: item.score?.kind === 'alphatex' ? item.score.source : '',
+    fromMemory: item.fromMemory === true,
     ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
       ? {
           scale: item.score.scale,
@@ -150,6 +154,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
     score: toScore(v, file),
+    fromMemory: v.fromMemory && (file !== undefined || toScore(v) !== undefined) ? true : undefined,
   };
 }
 
@@ -569,6 +574,19 @@ export function ItemEditor({
               </span>
             </ChipPicker>
           </>
+        )}
+        {tab === 'score' && (file !== undefined || toScore(values) !== undefined) && (
+          <div className="editor__check">
+            <label>
+              <input
+                type="checkbox"
+                checked={values.fromMemory}
+                onChange={(e) => set('fromMemory', e.target.checked)}
+              />
+              Play from memory
+            </label>
+            <p className="editor__hint">Sessions hide the score until you peek.</p>
+          </div>
         )}
         {tab === 'score' && file !== undefined && (
           <>

@@ -731,6 +731,14 @@
   color: var(--ink-soft);
 }
 
+/* SES-11: "Play from memory" above the score. */
+.editor__check label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
 /* An attached score file: its name and a Remove score key on one line. */
 .editor__file {
   display: flex;

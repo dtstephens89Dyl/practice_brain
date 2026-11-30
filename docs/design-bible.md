@@ -176,6 +176,7 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | Page Down or pedal right | Done, then next |
 | Page Up or pedal left | Pause |
 | N | Add a pencil note |
+| P | Peek at a from-memory score (shows it for the rest of the item) |
 
 ## Accessibility at a distance
 
