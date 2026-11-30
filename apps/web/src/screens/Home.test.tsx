@@ -126,4 +126,47 @@ describe('Home', () => {
     expect(value).toHaveClass('kpi__value--up');
     expect(screen.getByText('Tempo gains, 30 days')).toBeInTheDocument();
   });
+
+  it('mark known prompt appears on home', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const { items, sessions } = services.repositories;
+    const item = await items.create({
+      name: 'Spider exercise',
+      type: 'exercise',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      tempo: 120,
+      targetTempo: 120,
+    });
+    for (const tempoEnd of [120, 124, 120]) {
+      const session = await sessions.create({
+        mode: 'practice',
+        lengthMinutes: 15,
+        seed: tempoEnd,
+        status: 'completed',
+        startedAt: TEST_NOW.toISOString(),
+      });
+      const [entry] = await sessions.createEntries([
+        { sessionId: session.id, itemId: item.id, position: 0, plannedSeconds: 300 },
+      ]);
+      if (entry !== undefined) await sessions.updateEntry(entry.id, { outcome: 'done', tempoEnd });
+    }
+    renderWithServices(<Home />, services);
+    expect(
+      await screen.findByRole('heading', { name: 'Ready to mark Known? 3 sessions at goal.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Spider exercise')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark Known' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Mark Known' })).not.toBeInTheDocument(),
+    );
+    const updated = await items.get(item.id);
+    expect(updated?.status).toBe('known');
+    expect(updated?.statusChangedAt).toBe(TEST_NOW.toISOString());
+    // The move shows on the Known tile.
+    const tile = screen.getByText('Moved to Known, 30 days').parentElement;
+    expect(tile).toHaveTextContent('1');
+  });
 });
