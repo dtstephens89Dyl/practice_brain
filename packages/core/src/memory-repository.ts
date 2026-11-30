@@ -3,7 +3,7 @@
  * by tests (and usable by a future Expo app's tests). Pure: the clock and id
  * generator are injected.
  */
-import type { Item, RecordMeta, Session, SessionEntry, UUID } from './model';
+import type { Item, RecordMeta, ScoreFile, Session, SessionEntry, UUID } from './model';
 import {
   byCreatedAt,
   stampDelete,
@@ -17,6 +17,7 @@ import {
   type ItemRepository,
   type ReadOptions,
   type Repositories,
+  type ScoreFileRepository,
   type SessionRepository,
 } from './repository';
 
@@ -37,6 +38,7 @@ function mustGetLive<T extends RecordMeta>(table: Map<UUID, T>, kind: string, id
 
 /** Deep-copies a plain record so callers cannot mutate stored state. */
 function clone<T>(r: T): T {
+  if (r instanceof Uint8Array) return r.slice() as T;
   if (Array.isArray(r)) return r.map(clone) as T;
   if (r !== null && typeof r === 'object') {
     return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, clone(v)])) as T;
@@ -48,10 +50,14 @@ export function createMemoryRepositories(deps: RecordDeps): Repositories {
   const items = new Map<UUID, Item>();
   const sessions = new Map<UUID, Session>();
   const entries = new Map<UUID, SessionEntry>();
+  const files = new Map<UUID, ScoreFile>();
 
   const itemRepo: ItemRepository = {
     async list(o) {
-      return [...items.values()].filter((r) => visible(r, o)).sort(byCreatedAt).map(clone);
+      return [...items.values()]
+        .filter((r) => visible(r, o))
+        .sort(byCreatedAt)
+        .map(clone);
     },
     async get(id, o) {
       const r = items.get(id);
@@ -79,7 +85,10 @@ export function createMemoryRepositories(deps: RecordDeps): Repositories {
 
   const sessionRepo: SessionRepository = {
     async list(o) {
-      return [...sessions.values()].filter((r) => visible(r, o)).sort(byCreatedAt).map(clone);
+      return [...sessions.values()]
+        .filter((r) => visible(r, o))
+        .sort(byCreatedAt)
+        .map(clone);
     },
     async get(id, o) {
       const r = sessions.get(id);
@@ -110,14 +119,39 @@ export function createMemoryRepositories(deps: RecordDeps): Repositories {
         .map(clone);
     },
     async listAllEntries(o) {
-      return [...entries.values()].filter((r) => visible(r, o)).sort(byCreatedAt).map(clone);
+      return [...entries.values()]
+        .filter((r) => visible(r, o))
+        .sort(byCreatedAt)
+        .map(clone);
     },
     async updateEntry(id, patch) {
-      const r = stampUpdate<SessionEntry>(mustGetLive(entries, 'SessionEntry', id), clone(patch), deps);
+      const r = stampUpdate<SessionEntry>(
+        mustGetLive(entries, 'SessionEntry', id),
+        clone(patch),
+        deps,
+      );
       entries.set(id, r);
       return clone(r);
     },
   };
 
-  return { items: itemRepo, sessions: sessionRepo };
+  const scoreFileRepo: ScoreFileRepository = {
+    async get(id, o) {
+      const r = files.get(id);
+      return r !== undefined && visible(r, o) ? clone(r) : undefined;
+    },
+    async create(input) {
+      const r = stampNew(clone(input), deps);
+      files.set(r.id, r);
+      return clone(r);
+    },
+    async delete(id) {
+      const r = files.get(id);
+      if (r === undefined) throw new RecordNotFoundError('ScoreFile', id);
+      if (r.deletedAt !== undefined) return;
+      files.set(id, { ...stampDelete(r, deps), data: new Uint8Array() });
+    },
+  };
+
+  return { items: itemRepo, sessions: sessionRepo, scoreFiles: scoreFileRepo };
 }

@@ -69,6 +69,28 @@ export const contract: Record<string, (make: MakeRepositories) => Promise<void>>
     expect((await items.get(r.id))?.score).toBeUndefined();
   },
 
+  async 'score files keep their bytes and drop them on delete'(make) {
+    const { scoreFiles } = await make();
+    const bytes = new Uint8Array([1, 2, 3, 250]);
+    const f = await scoreFiles.create({
+      itemId: crypto.randomUUID(),
+      fileName: 'test.gp',
+      format: 'gp',
+      data: bytes,
+    });
+    const read = await scoreFiles.get(f.id);
+    expect(read?.fileName).toBe('test.gp');
+    expect(Array.from(read?.data ?? [])).toEqual([1, 2, 3, 250]);
+    await scoreFiles.delete(f.id);
+    expect(await scoreFiles.get(f.id)).toBeUndefined();
+    const gone = await scoreFiles.get(f.id, { includeDeleted: true });
+    expect(gone?.deletedAt).toBeDefined();
+    expect(gone?.data.length).toBe(0);
+    await expect(scoreFiles.delete(crypto.randomUUID())).rejects.toBeInstanceOf(
+      RecordNotFoundError,
+    );
+  },
+
   async 'delete is soft and hides the record from list'(make) {
     const { items } = await make();
     const keep = await items.create(item({ name: 'Keep' }));

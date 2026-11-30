@@ -1,18 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Item, RecordMeta, Session, SessionEntry, UUID } from '@practice-brain/core';
-
-/** A score file (Guitar Pro / MusicXML) stored as a blob, linked to an item. */
-export interface ScoreFileRecord extends RecordMeta {
-  itemId: UUID;
-  fileName: string;
-  data: Blob;
-}
+import type { Item, ScoreFile, Session, SessionEntry } from '@practice-brain/core';
 
 export type PracticeBrainDb = Dexie & {
   items: EntityTable<Item, 'id'>;
   sessions: EntityTable<Session, 'id'>;
   sessionEntries: EntityTable<SessionEntry, 'id'>;
-  scoreFiles: EntityTable<ScoreFileRecord, 'id'>;
+  /** Score files (Guitar Pro / MusicXML): their bytes, linked to an item. */
+  scoreFiles: EntityTable<ScoreFile, 'id'>;
 };
 
 export const DB_NAME = 'practice-brain';

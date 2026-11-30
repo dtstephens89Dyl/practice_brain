@@ -642,6 +642,20 @@
   color: var(--ink-soft);
 }
 
+/* An attached score file: its name and a Remove score key on one line. */
+.editor__file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editor__file-name {
+  margin: 0;
+  font-family: var(--font-numbers);
+  overflow-wrap: anywhere;
+}
+
 /* Score (alphaTab): notation above tab, on the sheet colour. */
 .score {
   display: grid;

@@ -24,13 +24,17 @@ export interface RecordMeta {
   deletedAt?: ISODate;
 }
 
+export type ScoreFormat = 'gp' | 'gpx' | 'gp5' | 'musicxml';
+
 export type ScoreRef =
   | { kind: 'alphatex'; source: string }
   | {
       kind: 'file';
       fileId: UUID;
       fileName: string;
-      format: 'gp' | 'gpx' | 'gp5' | 'musicxml';
+      format: ScoreFormat;
+      /** Which track of a multi-track file to show (0-based); first track when absent. */
+      track?: number;
     }
   | { kind: 'generated-scale'; scale: string; key: string; position: number };
 
@@ -104,6 +108,17 @@ export type ItemPatch = Partial<NewItem>;
 
 export type NewSession = Omit<Session, Managed>;
 export type SessionPatch = Partial<NewSession>;
+
+/** A score file's bytes, linked to an item. Stored apart from the item (later: Supabase Storage). */
+export interface ScoreFile extends RecordMeta {
+  itemId: UUID;
+  fileName: string;
+  format: ScoreFormat;
+  /** The file's bytes. Emptied when the file is deleted. */
+  data: Uint8Array;
+}
+
+export type NewScoreFile = Omit<ScoreFile, Managed>;
 
 export type NewSessionEntry = Omit<SessionEntry, Managed>;
 export type SessionEntryPatch = Partial<Omit<NewSessionEntry, 'sessionId'>>;

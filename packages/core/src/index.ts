@@ -23,3 +23,4 @@ export * from './tempo';
 export * from './resume';
 export * from './progress';
 export * from './wrapup';
+export * from './scoreFiles';
