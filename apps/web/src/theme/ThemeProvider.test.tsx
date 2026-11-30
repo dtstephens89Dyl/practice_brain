@@ -20,40 +20,43 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-describe('themes', () => {
-  it('uses the Stage theme when the system prefers dark', () => {
-    const system = stubMatchMedia(true);
-    renderToggle();
-    expect(document.documentElement.dataset.theme).toBe('stage');
-
-    act(() => system.setDark(false));
-    expect(document.documentElement.dataset.theme).toBe('paper');
-  });
-
-  it('uses Paper when the system is light', () => {
+describe('dark mode', () => {
+  it('dark mode is off by default', () => {
     stubMatchMedia(false);
     renderToggle();
+    expect(screen.getByRole('switch', { name: 'Dark mode' })).not.toBeChecked();
     expect(document.documentElement.dataset.theme).toBe('paper');
-    expect(screen.getByRole('radio', { name: 'Match system' })).toBeChecked();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  it('manual theme choice overrides the system and persists', async () => {
-    stubMatchMedia(true);
+  it('turning dark mode on applies the dark tokens and is remembered', async () => {
+    stubMatchMedia(false);
     const user = userEvent.setup();
     const first = renderToggle();
 
-    await user.click(screen.getByRole('radio', { name: 'Paper' }));
-    expect(document.documentElement.dataset.theme).toBe('paper');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('paper');
+    await user.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(document.documentElement.dataset.theme).toBe('stage');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('stage');
 
     first.unmount();
     delete document.documentElement.dataset.theme;
     renderToggle();
-    expect(document.documentElement.dataset.theme).toBe('paper');
-    expect(screen.getByRole('radio', { name: 'Paper' })).toBeChecked();
-
-    await user.click(screen.getByRole('radio', { name: 'Match system' }));
     expect(document.documentElement.dataset.theme).toBe('stage');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Dark mode' })).toBeChecked();
+
+    await user.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(document.documentElement.dataset.theme).toBe('paper');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('paper');
+  });
+
+  it('the theme ignores the system dark setting', () => {
+    const system = stubMatchMedia(true);
+    renderToggle();
+    expect(document.documentElement.dataset.theme).toBe('paper');
+
+    act(() => system.setDark(false));
+    act(() => system.setDark(true));
+    expect(document.documentElement.dataset.theme).toBe('paper');
+    expect(screen.getByRole('switch', { name: 'Dark mode' })).not.toBeChecked();
   });
 });

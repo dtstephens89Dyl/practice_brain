@@ -1,30 +1,17 @@
 import { useTheme } from './ThemeProvider';
-import type { ThemePreference } from './theme';
 
-const OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Match system' },
-  { value: 'paper', label: 'Paper' },
-  { value: 'stage', label: 'Stage' },
-];
-
-/** Settings control: Paper, Stage, or follow the system. */
+/** Settings control: one "Dark mode" switch, off by default. */
 export function ThemeToggle() {
-  const { preference, setPreference } = useTheme();
+  const { dark, setDark } = useTheme();
   return (
-    <fieldset className="segmented">
-      <legend className="label">Theme</legend>
-      {OPTIONS.map((o) => (
-        <label key={o.value}>
-          <input
-            type="radio"
-            name="theme"
-            value={o.value}
-            checked={preference === o.value}
-            onChange={() => setPreference(o.value)}
-          />
-          {o.label}
-        </label>
-      ))}
-    </fieldset>
+    <label className="check">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={dark}
+        onChange={(e) => setDark(e.target.checked)}
+      />
+      Dark mode
+    </label>
   );
 }
