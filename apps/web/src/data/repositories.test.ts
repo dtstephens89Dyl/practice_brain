@@ -3,7 +3,7 @@ import { createMemoryRepositories, type RecordDeps } from '@practice-brain/core'
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from './db';
 import { createDexieRepositories } from './dexie-repository';
-import { runContract } from './repository-contract';
+import { contract, runContract } from './repository-contract';
 
 /** Real UUIDs and a clock that moves on one second per call. */
 function deps(): RecordDeps {
@@ -21,6 +21,13 @@ describe('repositories', () => {
   it('in-memory and Dexie repositories pass the same contract suite', async () => {
     await runContract('in-memory', async () => createMemoryRepositories(deps()));
     await runContract('Dexie', async () => createDexieRepositories(freshDb(), deps()));
+  });
+
+  it('score ref round-trips through the repository', async () => {
+    const check = contract['score ref round-trips through the repository'];
+    expect(check).toBeDefined();
+    await check?.(async () => createMemoryRepositories(deps()));
+    await check?.(async () => createDexieRepositories(freshDb(), deps()));
   });
 
   it('opens with exactly the tables items, sessions, sessionEntries and scoreFiles', async () => {

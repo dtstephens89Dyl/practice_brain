@@ -12,6 +12,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@coderline/alphatab": "~1.9.0",
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/fraunces": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
@@ -22,6 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@coderline/alphatab-vite": "~1.9.0",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^6.9.0",
     "@testing-library/react": "^16.3.3",
