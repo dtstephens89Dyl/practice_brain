@@ -21,7 +21,7 @@ import { useServices } from '../../app/AppContext';
 import { useWakeLock } from '../../app/wakeLock';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Sparkline } from '../../components/Sparkline';
-import { LazyScoreView } from '../../notation/LazyScoreView';
+import { ItemScore } from '../../notation/ItemScore';
 import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
@@ -214,8 +214,8 @@ function RunningSession({
     }
   }
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
-  /** alphaTex to show for the item's score, if it has one. */
-  const score = item?.score?.kind === 'alphatex' ? item.score.source : undefined;
+  /** The item's score (typed alphaTex or an attached file), if it has one. */
+  const score = item?.score;
 
   function openNote() {
     if (!canNote) return;
@@ -453,7 +453,7 @@ function RunningSession({
             )}
             {score !== undefined && scoreOpen && (
               <div className="session__score">
-                <LazyScoreView tex={score} label={`Score for ${item?.name ?? 'this item'}`} />
+                <ItemScore score={score} label={`Score for ${item?.name ?? 'this item'}`} />
               </div>
             )}
             {phase === 'up-next' && nextItem !== undefined && (

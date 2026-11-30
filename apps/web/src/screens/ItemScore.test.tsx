@@ -1,15 +1,24 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithServices, testServices } from '../test/services';
 import { ItemEditor } from './ItemEditor';
+import { Library } from './Library';
 
 // alphaTab is mocked at the module boundary: the app only loads it through notation/alphatab.
 const created: FakeApi[] = [];
 class FakeApi {
   tex = vi.fn();
+  load = vi.fn();
   destroy = vi.fn();
   error = { on: vi.fn() };
   renderFinished = { on: vi.fn() };
+  scoreLoaded = {
+    on: vi.fn((handler: (score: { tracks: { name: string }[] }) => void) => {
+      this.loaded = handler;
+    }),
+  };
+  loaded?: (score: { tracks: { name: string }[] }) => void;
   constructor(
     public element: HTMLElement,
     public settings: unknown,
@@ -40,6 +49,7 @@ describe('Score tab', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Test lick', score: { kind: 'alphatex', source: LICK } }),
+      undefined,
     );
   });
 
@@ -50,5 +60,90 @@ describe('Score tab', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Give it a name.')).toBeInTheDocument();
+  });
+});
+
+/** A few bytes standing in for a Guitar Pro file; alphaTab is mocked, so they are never parsed. */
+const GP_BYTES = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+
+describe('Score files', () => {
+  it('attaching a file links it to the item', async () => {
+    const user = userEvent.setup();
+    const { services } = renderWithServices(<Library />);
+    await user.click(await screen.findByRole('button', { name: 'Add item' }));
+    await user.type(screen.getByLabelText('Name'), 'Test exercise');
+    await user.click(screen.getByRole('tab', { name: 'Score' }));
+
+    await user.upload(
+      screen.getByLabelText('Attach a file'),
+      new File([GP_BYTES], 'test-exercise.gp', { type: 'application/octet-stream' }),
+    );
+    expect(await screen.findByText('test-exercise.gp')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Score preview' })).toBeInTheDocument();
+    await waitFor(() => expect(created.at(-1)?.load).toHaveBeenCalled());
+    expect(created.at(-1)?.load.mock.calls.at(-1)?.[1]).toEqual([0]);
+
+    // A two-track file offers a track picker; the choice re-renders and is saved.
+    act(() => created.at(-1)?.loaded?.({ tracks: [{ name: 'Lead' }, { name: 'Rhythm' }] }));
+    await user.selectOptions(await screen.findByLabelText('Track'), 'Rhythm');
+    await waitFor(() => expect(created.at(-1)?.load.mock.calls.at(-1)?.[1]).toEqual([1]));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByRole('list', { name: 'Library items' });
+    const [item] = await services.repositories.items.list();
+    expect(item?.score).toMatchObject({
+      kind: 'file',
+      fileName: 'test-exercise.gp',
+      format: 'gp',
+      track: 1,
+    });
+    const fileId = item?.score?.kind === 'file' ? item.score.fileId : '';
+    const stored = await services.repositories.scoreFiles.get(fileId);
+    expect(stored).toMatchObject({ itemId: item?.id, fileName: 'test-exercise.gp' });
+    expect(Array.from(stored?.data ?? [])).toEqual(Array.from(GP_BYTES));
+  });
+
+  it('refuses an unsupported file with a message', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render(<ItemEditor title="Add item" onSave={vi.fn()} onCancel={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'Score' }));
+    await user.upload(screen.getByLabelText('Attach a file'), new File(['x'], 'lick.pdf'));
+    expect(await screen.findByText("That file type isn't supported")).toBeInTheDocument();
+    expect(screen.getByLabelText('Attach a file')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('removing the score deletes the stored file', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const { repositories } = services;
+    const item = await repositories.items.create({
+      name: 'Test exercise',
+      type: 'exercise',
+      status: 'learning',
+      keys: [],
+      tags: [],
+    });
+    const file = await repositories.scoreFiles.create({
+      itemId: item.id,
+      fileName: 'test-exercise.gp',
+      format: 'gp',
+      data: GP_BYTES,
+    });
+    await repositories.items.update(item.id, {
+      score: { kind: 'file', fileId: file.id, fileName: file.fileName, format: 'gp' },
+    });
+    renderWithServices(<Library />, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Test exercise' }));
+    await user.click(screen.getByRole('tab', { name: 'Score' }));
+    await user.click(screen.getByRole('button', { name: 'Remove score' }));
+    expect(screen.getByLabelText('Attach a file')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByRole('list', { name: 'Library items' });
+    expect((await repositories.items.get(item.id))?.score).toBeUndefined();
+    expect(await repositories.scoreFiles.get(file.id)).toBeUndefined();
+    const deleted = await repositories.scoreFiles.get(file.id, { includeDeleted: true });
+    expect(deleted?.data.length).toBe(0);
   });
 });

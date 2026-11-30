@@ -1,5 +1,6 @@
 import {
   ITEM_TYPES,
+  SCORE_FILE_ACCEPT,
   hasErrors,
   normalizeItem,
   validateItem,
@@ -7,10 +8,26 @@ import {
   type ItemStatus,
   type ItemType,
   type NewItem,
+  type ScoreFormat,
   type ScoreRef,
+  validateScoreFile,
 } from '@practice-brain/core';
-import { useId, useState, type FormEvent } from 'react';
+import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
+
+/** A score file chosen in the editor, not yet stored. */
+export interface ScoreUpload {
+  fileName: string;
+  format: ScoreFormat;
+  data: Uint8Array;
+  track?: number;
+}
+
+type FileRef = Extract<ScoreRef, { kind: 'file' }>;
+
+/** The file on the Score tab: one already stored, or one just chosen. */
+type AttachedFile = { kind: 'stored'; ref: FileRef } | { kind: 'upload'; upload: ScoreUpload };
 
 const TYPE_LABELS: Record<ItemType, string> = {
   scale: 'Scale',
@@ -64,7 +81,7 @@ const splitList = (s: string) => s.split(',');
 const toBpm = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
 /** The item the form describes. Fields the form doesn't show come from `base`. */
-function toItem(v: FormValues, base?: NewItem): NewItem {
+function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
   return {
     ...base,
     name: v.name,
@@ -75,14 +92,36 @@ function toItem(v: FormValues, base?: NewItem): NewItem {
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
     tags: splitList(v.tags),
-    score: toScore(v.scoreTex, base?.score),
+    score: toScore(v.scoreTex, base?.score, file),
   };
 }
 
-/** Typed alphaTex wins; clearing it removes an alphaTex score but keeps any other kind. */
-function toScore(tex: string, base?: ScoreRef): ScoreRef | undefined {
+/**
+ * Typed alphaTex wins; clearing it removes an alphaTex score but keeps a
+ * generated one. A stored file stays (with its chosen track) until removed.
+ */
+function toScore(tex: string, base?: ScoreRef, file?: AttachedFile): ScoreRef | undefined {
+  if (file?.kind === 'stored') return file.ref;
   if (tex.trim() !== '') return { kind: 'alphatex', source: tex };
-  return base?.kind === 'alphatex' ? undefined : base;
+  return base?.kind === 'generated-scale' ? base : undefined;
+}
+
+function initialFile(item?: Partial<NewItem>): AttachedFile | undefined {
+  return item?.score?.kind === 'file' ? { kind: 'stored', ref: item.score } : undefined;
+}
+
+function withTrack(file: AttachedFile, track: number): AttachedFile {
+  return file.kind === 'stored'
+    ? { kind: 'stored', ref: { ...file.ref, track } }
+    : { kind: 'upload', upload: { ...file.upload, track } };
+}
+
+function fileName(file: AttachedFile): string {
+  return file.kind === 'stored' ? file.ref.fileName : file.upload.fileName;
+}
+
+function fileTrack(file: AttachedFile): number {
+  return (file.kind === 'stored' ? file.ref.track : file.upload.track) ?? 0;
 }
 
 type EditorTab = 'details' | 'score';
@@ -91,7 +130,11 @@ interface ItemEditorProps {
   title: string;
   /** The item being edited; omit to add a new one. */
   initial?: NewItem;
-  onSave: (item: NewItem) => Promise<void> | void;
+  /**
+   * Saves the item. A newly chosen score file comes as `upload`; the caller
+   * stores it and links it. A stored file no longer on `item.score` was removed.
+   */
+  onSave: (item: NewItem, upload?: ScoreUpload) => Promise<void> | void;
   onCancel: () => void;
   /** Shown when editing: asks to remove the item. */
   onRemove?: () => void;
@@ -103,7 +146,32 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
   const [errors, setErrors] = useState<ItemErrors>({});
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<EditorTab>('details');
+  const [file, setFile] = useState<AttachedFile | undefined>(() => initialFile(initial));
+  const [fileError, setFileError] = useState<string>();
+  const [tracks, setTracks] = useState<string[]>([]);
   const id = useId();
+
+  const onTracks = useCallback((names: string[]) => setTracks(names), []);
+
+  async function chooseFile(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = e.target.files?.[0];
+    e.target.value = '';
+    if (chosen === undefined) return;
+    const checked = validateScoreFile(chosen);
+    if ('error' in checked) {
+      setFileError(checked.error);
+      return;
+    }
+    const data = new Uint8Array(await chosen.arrayBuffer());
+    setFileError(undefined);
+    setTracks([]);
+    setFile({ kind: 'upload', upload: { fileName: chosen.name, format: checked.format, data } });
+  }
+
+  function removeFile() {
+    setFile(undefined);
+    setTracks([]);
+  }
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -114,7 +182,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const item = toItem(values, initial);
+    const item = toItem(values, initial, file);
     const found = validateItem(item);
     setErrors(found);
     if (hasErrors(found)) {
@@ -123,7 +191,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
     }
     setSaving(true);
     try {
-      await onSave(normalizeItem(item));
+      await onSave(normalizeItem(item), file?.kind === 'upload' ? file.upload : undefined);
     } finally {
       setSaving(false);
     }
@@ -286,8 +354,60 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             </div>
           </>
         )}
-        {tab === 'score' && (
+        {tab === 'score' && file !== undefined && (
           <>
+            <div className="editor__file">
+              <p className="editor__file-name">{fileName(file)}</p>
+              <button type="button" className="key key--quiet" onClick={removeFile}>
+                Remove score
+              </button>
+            </div>
+            {tracks.length > 1 && (
+              <div className="field">
+                <label htmlFor={`${id}-track`}>Track</label>
+                <select
+                  id={`${id}-track`}
+                  value={fileTrack(file)}
+                  onChange={(e) => setFile(withTrack(file, Number(e.target.value)))}
+                >
+                  {tracks.map((name, i) => (
+                    <option key={i} value={i}>
+                      {name.trim() === '' ? `Track ${i + 1}` : name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {file.kind === 'stored' ? (
+              <ItemScore score={file.ref} label="Score preview" onTracks={onTracks} />
+            ) : (
+              <LazyScoreView
+                source={{ kind: 'bytes', data: file.upload.data, track: file.upload.track }}
+                label="Score preview"
+                onTracks={onTracks}
+              />
+            )}
+          </>
+        )}
+        {tab === 'score' && file === undefined && (
+          <>
+            <div className="field">
+              <label htmlFor={`${id}-file`}>Attach a file</label>
+              <input
+                id={`${id}-file`}
+                type="file"
+                accept={SCORE_FILE_ACCEPT}
+                onChange={(e) => void chooseFile(e)}
+                aria-invalid={fileError !== undefined}
+                aria-describedby={fileError !== undefined ? `${id}-file-error` : undefined}
+              />
+              {fileError !== undefined && (
+                <p className="field__error" id={`${id}-file-error`}>
+                  {fileError}
+                </p>
+              )}
+              <p className="editor__hint">Guitar Pro (.gp, .gpx, .gp5) or MusicXML, up to 10 MB.</p>
+            </div>
             <div className="field">
               <label htmlFor={`${id}-tex`}>alphaTex</label>
               <textarea
@@ -303,7 +423,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             {values.scoreTex.trim() === '' ? (
               <p className="editor__hint">Type alphaTex to see notation and tab here.</p>
             ) : (
-              <LazyScoreView tex={values.scoreTex} label="Score preview" />
+              <LazyScoreView source={{ kind: 'tex', tex: values.scoreTex }} label="Score preview" />
             )}
           </>
         )}

@@ -8,13 +8,14 @@ import {
   type LibraryFilter,
   type LibrarySort,
   type NewItem,
+  type ScoreRef,
 } from '@practice-brain/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
 import { Toast } from '../components/Toast';
-import { ItemEditor } from './ItemEditor';
+import { ItemEditor, type ScoreUpload } from './ItemEditor';
 import { TempoHistory } from '../components/TempoHistory';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
@@ -83,8 +84,24 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     };
   }, [repositories, version]);
 
-  async function add(item: NewItem) {
-    await repositories.items.create(item);
+  /** Stores a chosen score file against an item and returns the link to it. */
+  async function storeFile(itemId: string, upload: ScoreUpload): Promise<ScoreRef> {
+    const { track, ...file } = upload;
+    const stored = await repositories.scoreFiles.create({ ...file, itemId });
+    return {
+      kind: 'file',
+      fileId: stored.id,
+      fileName: stored.fileName,
+      format: stored.format,
+      ...(track === undefined ? {} : { track }),
+    };
+  }
+
+  async function add(item: NewItem, upload?: ScoreUpload) {
+    const created = await repositories.items.create(item);
+    if (upload !== undefined) {
+      await repositories.items.update(created.id, { score: await storeFile(created.id, upload) });
+    }
     reload();
     setMode({ kind: 'list' });
   }
@@ -101,15 +118,22 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     reload();
   }
 
-  async function save(original: Item, item: NewItem) {
+  async function save(original: Item, item: NewItem, upload?: ScoreUpload) {
+    const score = upload === undefined ? item.score : await storeFile(original.id, upload);
     // Fields the form can clear are sent as undefined so the update removes them.
     await repositories.items.update(original.id, {
       currentKey: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,
+      score,
       ...statusPatch(original, item.status, now()),
     });
+    // A stored file the item no longer links to is deleted with its bytes.
+    const old = original.score;
+    if (old?.kind === 'file' && (score?.kind !== 'file' || score.fileId !== old.fileId)) {
+      await repositories.scoreFiles.delete(old.fileId);
+    }
     reload();
     setMode({ kind: 'list' });
   }
@@ -135,7 +159,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
         <ItemEditor
           title="Edit item"
           initial={item}
-          onSave={(next) => save(item, next)}
+          onSave={(next, upload) => save(item, next, upload)}
           onCancel={() => setMode({ kind: 'list' })}
           onRemove={() => setConfirming(true)}
         />

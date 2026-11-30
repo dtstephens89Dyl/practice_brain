@@ -15,8 +15,10 @@ import type {
   Item,
   ItemPatch,
   NewItem,
+  NewScoreFile,
   NewSession,
   NewSessionEntry,
+  ScoreFile,
   Session,
   SessionEntry,
   SessionEntryPatch,
@@ -58,9 +60,17 @@ export interface SessionRepository {
   updateEntry(id: UUID, patch: SessionEntryPatch): Promise<SessionEntry>;
 }
 
+export interface ScoreFileRepository {
+  get(id: UUID, options?: ReadOptions): Promise<ScoreFile | undefined>;
+  create(input: NewScoreFile): Promise<ScoreFile>;
+  /** Soft delete that also drops the bytes, so the file itself is gone. */
+  delete(id: UUID): Promise<void>;
+}
+
 export interface Repositories {
   items: ItemRepository;
   sessions: SessionRepository;
+  scoreFiles: ScoreFileRepository;
 }
 
 export class RecordNotFoundError extends Error {
