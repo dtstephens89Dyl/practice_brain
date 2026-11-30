@@ -3,6 +3,7 @@ import { AppProvider, randomSeed, type AppServices } from './app/AppContext';
 import { createAppRepositories } from './data';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
+import { SessionPlaceholder } from './screens/SessionPlaceholder';
 import { Setup } from './screens/Setup';
 import { ThemeProvider } from './theme/ThemeProvider';
 
@@ -24,6 +25,7 @@ export function App({ services }: { services?: AppServices }) {
       },
   );
   const [screen, setScreen] = useState<Screen>('home');
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   return (
     <ThemeProvider>
@@ -35,14 +37,22 @@ export function App({ services }: { services?: AppServices }) {
               type="button"
               className="nav__link"
               aria-current={screen === s.id ? 'page' : undefined}
-              onClick={() => setScreen(s.id)}
+              onClick={() => {
+                setSessionId(null);
+                setScreen(s.id);
+              }}
             >
               {s.label}
             </button>
           ))}
         </nav>
         {screen === 'home' && <Home />}
-        {screen === 'practice' && <Setup />}
+        {screen === 'practice' &&
+          (sessionId === null ? (
+            <Setup onStarted={setSessionId} />
+          ) : (
+            <SessionPlaceholder sessionId={sessionId} />
+          ))}
         {screen === 'library' && <Library />}
       </AppProvider>
     </ThemeProvider>

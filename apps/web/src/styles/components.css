@@ -461,6 +461,13 @@
   font: 600 22px/1.2 var(--font-names);
 }
 
+.preview__key,
+.preview__tempo {
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .setup__actions {
   display: flex;
   justify-content: flex-end;
@@ -483,5 +490,10 @@
 
   .preview__row {
     grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+
+  .preview__key,
+  .preview__tempo {
+    display: none;
   }
 }
