@@ -11,7 +11,22 @@ describe('core public API', () => {
     execFileSync('npx', ['tsc', '-p', 'tsconfig.json'], { cwd: coreDir, stdio: 'pipe' });
 
     // Exports: the public surface is exactly what we expect. Add new exports here.
-    expect(Object.keys(core).sort()).toEqual(['APP_NAME']);
+    expect(Object.keys(core).sort()).toEqual([
+      'APP_NAME',
+      'ITEM_STATUSES',
+      'ITEM_TYPES',
+      'RecordNotFoundError',
+      'SESSION_LENGTHS',
+      'SESSION_MODES',
+      'byCreatedAt',
+      'compact',
+      'createMemoryRepositories',
+      'nextTimestamp',
+      'stampDelete',
+      'stampNew',
+      'stampRestore',
+      'stampUpdate',
+    ]);
     expect(core.APP_NAME).toBe('Practice Brain');
   });
 });

@@ -1,0 +1,109 @@
+/**
+ * Data model for Practice Brain (docs/architecture.md, "Data model").
+ *
+ * Every record is server-ready: a UUID `id`, `createdAt` and `updatedAt` as
+ * ISO 8601 UTC strings, and soft deletes through `deletedAt`. The three tables
+ * (items, sessions, sessionEntries) map one to one onto Postgres later.
+ */
+
+export type UUID = string;
+/** ISO 8601 UTC timestamp, e.g. "2026-11-30T09:15:00.000Z". */
+export type ISODate = string;
+
+export type ItemType = 'scale' | 'song' | 'lick' | 'exercise';
+export type ItemStatus = 'known' | 'learning';
+
+export const ITEM_TYPES: readonly ItemType[] = ['scale', 'song', 'lick', 'exercise'];
+export const ITEM_STATUSES: readonly ItemStatus[] = ['known', 'learning'];
+
+/** Fields every stored record carries. */
+export interface RecordMeta {
+  id: UUID;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  deletedAt?: ISODate;
+}
+
+export type ScoreRef =
+  | { kind: 'alphatex'; source: string }
+  | {
+      kind: 'file';
+      fileId: UUID;
+      fileName: string;
+      format: 'gp' | 'gpx' | 'gp5' | 'musicxml';
+    }
+  | { kind: 'generated-scale'; scale: string; key: string; position: number };
+
+export interface Item extends RecordMeta {
+  name: string;
+  type: ItemType;
+  status: ItemStatus;
+  /** Keys this item is practised in, e.g. ["A", "D", "G"]; may be empty. */
+  keys: string[];
+  /** Key for the next session; one of `keys` when `keys` is non-empty. */
+  currentKey?: string;
+  /** Current working bpm, 20–400. */
+  tempo?: number;
+  /** Goal bpm; expected for Learning items. */
+  targetTempo?: number;
+  /** Technique tags, e.g. ["alt picking"]. */
+  tags: string[];
+  /** Latest pencil note, at most 60 characters. */
+  lastNote?: string;
+  score?: ScoreRef;
+  /** Set when an entry is logged with any outcome except 'skipped'. */
+  lastPlayedAt?: ISODate;
+  /** When status last changed (for the Learning → Known KPI). */
+  statusChangedAt?: ISODate;
+}
+
+export type SessionMode = 'just-play' | 'practice' | 'challenge';
+export type SessionStatus = 'in-progress' | 'completed' | 'abandoned';
+export type SessionLength = 15 | 30 | 45 | 60;
+
+export const SESSION_MODES: readonly SessionMode[] = ['just-play', 'practice', 'challenge'];
+export const SESSION_LENGTHS: readonly SessionLength[] = [15, 30, 45, 60];
+
+export interface Session extends RecordMeta {
+  mode: SessionMode;
+  lengthMinutes: SessionLength;
+  /** RNG seed used to build the list, so it is reproducible. */
+  seed: number;
+  status: SessionStatus;
+  startedAt: ISODate;
+  endedAt?: ISODate;
+}
+
+export type Outcome = 'nailed' | 'done' | 'struggled' | 'skipped';
+
+export interface SessionEntry extends RecordMeta {
+  sessionId: UUID;
+  itemId: UUID;
+  /** 0-based order in the session. */
+  position: number;
+  plannedSeconds: number;
+  /** Includes overtime. */
+  actualSeconds?: number;
+  /** Undefined until logged. */
+  outcome?: Outcome;
+  /** Key played. */
+  key?: string;
+  /** Item tempo when the entry began. */
+  tempoStart?: number;
+  /** Tempo after nudges. */
+  tempoEnd?: number;
+  /** Pencil note written during this entry. */
+  note?: string;
+}
+
+/** Fields the repository owns: callers never set these directly. */
+type Managed = keyof RecordMeta;
+
+export type NewItem = Omit<Item, Managed>;
+export type ItemPatch = Partial<NewItem>;
+
+export type NewSession = Omit<Session, Managed>;
+export type SessionPatch = Partial<NewSession>;
+
+export type NewSessionEntry = Omit<SessionEntry, Managed>;
+export type SessionEntryPatch = Partial<Omit<NewSessionEntry, 'sessionId'>>;
