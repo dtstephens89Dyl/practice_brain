@@ -31,7 +31,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        // sf3: alphaTab's sound font, so playback works offline too.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,sf3}'],
         navigateFallback: 'index.html',
       },
     }),

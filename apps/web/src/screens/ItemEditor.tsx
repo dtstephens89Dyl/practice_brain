@@ -171,10 +171,16 @@ function fileTrack(file: AttachedFile): number {
 
 type EditorTab = 'details' | 'score';
 
-function GeneratedPreview({ score }: { score: Extract<ScoreRef, { kind: 'generated-scale' }> }) {
+function GeneratedPreview({
+  score,
+  previewPlayback,
+}: {
+  score: Extract<ScoreRef, { kind: 'generated-scale' }>;
+  previewPlayback: { tempo?: number };
+}) {
   const source = generatedSource(score);
   if (source === undefined) return null;
-  return <LazyScoreView source={source} label="Score preview" />;
+  return <LazyScoreView source={source} label="Score preview" playback={previewPlayback} />;
 }
 
 interface ItemEditorProps {
@@ -228,6 +234,11 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
     setValues((v) => ({ ...v, [key]: value }));
 
   const preview = toScore(values, file);
+  /** Previews play at the tempo typed on the Details tab. */
+  const tempoValue = toBpm(values.tempo);
+  const previewPlayback = {
+    tempo: tempoValue !== undefined && Number.isFinite(tempoValue) ? tempoValue : undefined,
+  };
   const generated = preview?.kind === 'generated-scale' ? preview : undefined;
 
   const keyOptions = splitList(values.keys)
@@ -433,11 +444,17 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
               </div>
             )}
             {file.kind === 'stored' ? (
-              <ItemScore score={file.ref} label="Score preview" onTracks={onTracks} />
+              <ItemScore
+                score={file.ref}
+                label="Score preview"
+                playback={previewPlayback}
+                onTracks={onTracks}
+              />
             ) : (
               <LazyScoreView
                 source={{ kind: 'bytes', data: file.upload.data, track: file.upload.track }}
                 label="Score preview"
+                playback={previewPlayback}
                 onTracks={onTracks}
               />
             )}
@@ -512,7 +529,9 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             )}
           </div>
         )}
-        {tab === 'score' && generated !== undefined && <GeneratedPreview score={generated} />}
+        {tab === 'score' && generated !== undefined && (
+          <GeneratedPreview score={generated} previewPlayback={previewPlayback} />
+        )}
         {tab === 'score' && file === undefined && generated === undefined && (
           <>
             <div className="field">
@@ -547,7 +566,11 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             {values.scoreTex.trim() === '' ? (
               <p className="editor__hint">Type alphaTex to see notation and tab here.</p>
             ) : (
-              <LazyScoreView source={{ kind: 'tex', tex: values.scoreTex }} label="Score preview" />
+              <LazyScoreView
+                source={{ kind: 'tex', tex: values.scoreTex }}
+                label="Score preview"
+                playback={previewPlayback}
+              />
             )}
           </>
         )}

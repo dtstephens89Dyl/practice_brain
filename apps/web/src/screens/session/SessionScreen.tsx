@@ -216,6 +216,16 @@ function RunningSession({
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
   /** The item's score (typed alphaTex or an attached file), if it has one. */
   const score = item?.score;
+  const scoreToggle = (
+    <button
+      type="button"
+      className="key key--quiet session__score-toggle"
+      aria-pressed={scoreOpen}
+      onClick={() => setScoreOpen((o) => !o)}
+    >
+      Score
+    </button>
+  );
 
   function openNote() {
     if (!canNote) return;
@@ -441,19 +451,18 @@ function RunningSession({
                 {notes.has(state.index) ? 'Edit note' : '+ note'}
               </button>
             )}
-            {score !== undefined && (
-              <button
-                type="button"
-                className="key key--quiet session__score-toggle"
-                aria-pressed={scoreOpen}
-                onClick={() => setScoreOpen((o) => !o)}
-              >
-                Score
-              </button>
-            )}
+            {score !== undefined && !scoreOpen && scoreToggle}
             {score !== undefined && scoreOpen && (
               <div className="session__score">
-                <ItemScore score={score} label={`Score for ${item?.name ?? 'this item'}`} />
+                <ItemScore
+                  key={state.index}
+                  score={score}
+                  label={`Score for ${item?.name ?? 'this item'}`}
+                  // Plays only when asked, at the current (nudged) tempo; logging stops it.
+                  playback={{ tempo, allowed: state.phase !== 'logging' }}
+                  // The toggle stays where it was, on one row with Play.
+                  controls={scoreToggle}
+                />
               </div>
             )}
             {phase === 'up-next' && nextItem !== undefined && (

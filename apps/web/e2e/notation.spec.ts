@@ -98,3 +98,26 @@ test('generates a scale and regenerates it in a new key', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Minor pentatonic' })).toBeVisible();
 });
+
+test('plays a score at the item tempo with a cursor', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await page.getByLabel('Name').fill('Test lick');
+  await page.getByLabel('Tempo (bpm)', { exact: true }).fill('90');
+  await page.getByRole('tab', { name: 'Score' }).click();
+  await page.getByLabel('alphaTex').fill(LICK);
+
+  await expect(page.getByText('90 bpm')).toBeVisible();
+  const play = page.getByRole('button', { name: 'Play' });
+  // Enabled once the sound font has loaded.
+  await expect(play).toBeEnabled({ timeout: 20_000 });
+  await play.click();
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.at-cursor-beat')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
