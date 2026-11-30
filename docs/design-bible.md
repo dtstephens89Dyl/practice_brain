@@ -32,9 +32,9 @@ Every screen decision is checked against these six rules, in this order.
 
 ## Color
 
-There are two themes built from one set of tokens. Paper is the default for daylight. Stage is for evening practice and follows the system setting, with a manual toggle. Contrast is measured against the sheet colour.
+There are two themes built from one set of tokens: Light (the Paper tokens) and Dark (the Stage tokens). Light is the default. Settings has one "Dark mode" switch, off by default and remembered on the device; the app never changes with the system setting. Contrast is measured against the sheet colour.
 
-| Token | Paper (light) | Stage (dark) | Contrast P / S | Use |
+| Token | Light (Paper) | Dark (Stage) | Contrast P / S | Use |
 | --- | --- | --- | --- | --- |
 | `--paper` | #EEF0EA | #14181D | n/a | Page background, ruled lines sit on it |
 | `--sheet` | #FBFBF8 | #1D232A | n/a | Cards, the item sheet, KPI tiles |
@@ -187,7 +187,7 @@ The test for every session-screen change: put the laptop on the stand at 70% bri
 - **Motion:** only at transitions, 250 ms or less. With reduced motion turned on, slides become cuts and the time-up pulse becomes a colour change only.
 - **Screen stays on:** ask for a screen wake lock while a session runs, so the laptop doesn't sleep mid-scale.
 - **Sound is optional:** a time-up click is off by default and never the only cue.
-- **Glare:** Stage theme follows the system dark setting. Avoid pure white; `--sheet` is slightly warm and matte.
+- **Glare:** for evening practice, turn on Dark mode in Settings. Avoid pure white; `--sheet` is slightly warm and matte.
 
 ## Voice and copy
 
