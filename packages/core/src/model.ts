@@ -84,11 +84,12 @@ export interface Item extends RecordMeta {
   statusChangedAt?: ISODate;
 }
 
-export type SessionMode = 'just-play' | 'practice' | 'challenge';
+/** Mix (GEN-9) has no Known / Learning split: it draws from the whole library. */
+export type SessionMode = 'just-play' | 'practice' | 'challenge' | 'mix';
 export type SessionStatus = 'in-progress' | 'completed' | 'abandoned';
 export type SessionLength = 15 | 30 | 45 | 60;
 
-export const SESSION_MODES: readonly SessionMode[] = ['just-play', 'practice', 'challenge'];
+export const SESSION_MODES: readonly SessionMode[] = ['just-play', 'practice', 'challenge', 'mix'];
 export const SESSION_LENGTHS: readonly SessionLength[] = [15, 30, 45, 60];
 
 export interface Session extends RecordMeta {

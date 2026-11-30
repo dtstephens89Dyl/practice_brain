@@ -5,11 +5,31 @@ interface ModeSelectorProps {
   onChange: (mode: SessionMode) => void;
 }
 
-/** Three large keys, each with its Known / Learning split as a bar. */
+/** Four large keys, each with its Known / Learning split as a bar; Mix shows one "Any" bar. */
 export function ModeSelector({ value, onChange }: ModeSelectorProps) {
   return (
     <div className="modes" role="group" aria-label="Mode">
       {SESSION_MODES.map((mode) => {
+        if (mode === 'mix') {
+          return (
+            <button
+              key={mode}
+              type="button"
+              className="mode"
+              aria-pressed={value === mode}
+              onClick={() => onChange(mode)}
+            >
+              <span className="mode__name">{MODE_LABELS[mode]}</span>
+              <span className="split" aria-hidden="true">
+                <span className="split__any" data-testid="split-any" />
+              </span>
+              <span className="mode__split">
+                Any
+                <span className="visually-hidden"> : Known and Learning together</span>
+              </span>
+            </button>
+          );
+        }
         const learning = LEARNING_PERCENT[mode];
         const known = 100 - learning;
         return (

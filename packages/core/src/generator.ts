@@ -11,7 +11,10 @@ import { daysSincePlayed } from './staleness';
 export const DEFAULT_SLOT_MINUTES = 5;
 
 /** Share of slots given to Learning items, in percent, per mode. */
-export const LEARNING_PERCENT: Readonly<Record<SessionMode, number>> = {
+export type SplitMode = Exclude<SessionMode, 'mix'>;
+
+/** Share of slots given to Learning items, in percent, per mode. Mix has no split. */
+export const LEARNING_PERCENT: Readonly<Record<SplitMode, number>> = {
   'just-play': 0,
   practice: 40,
   challenge: 80,
@@ -58,7 +61,7 @@ export function slotCount(lengthMinutes: number, slotMinutes = DEFAULT_SLOT_MINU
 }
 
 /** Known / Learning split for a mode: learning = round half up(slots × share). */
-export function splitSlots(mode: SessionMode, slots: number): Split {
+export function splitSlots(mode: SplitMode, slots: number): Split {
   const learning = Math.floor((slots * LEARNING_PERCENT[mode] + 50) / 100);
   return { known: slots - learning, learning };
 }
@@ -180,10 +183,13 @@ export function fillSplit(
 export function generateSession(input: GenerateInput): GenerateResult {
   const slotMinutes = input.slotMinutes ?? DEFAULT_SLOT_MINUTES;
   const slots = slotCount(input.lengthMinutes, slotMinutes);
-  const requested = splitSlots(input.mode, slots);
   const rng = createRng(input.seed);
-
+  const plannedSeconds = slotMinutes * 60;
   const live = input.items.filter((i) => i.deletedAt === undefined);
+
+  if (input.mode === 'mix') return mixSession(input, live, slots, plannedSeconds, rng);
+  const requested = splitSlots(input.mode, slots);
+
   const knownPool = live.filter((i) => i.status === 'known');
   const learningPool = live.filter((i) => i.status === 'learning');
   const { actual, shortfall } = fillSplit(input.mode, requested, {
@@ -194,20 +200,52 @@ export function generateSession(input: GenerateInput): GenerateResult {
   const known = pick(knownPool, actual.known, input, rng);
   const learning = pick(learningPool, actual.learning, input, rng);
 
-  const plannedSeconds = slotMinutes * 60;
-  const entries: GeneratedEntry[] = order(known, learning, rng).map((item, position) => ({
+  const entries = toEntries(order(known, learning, rng), plannedSeconds);
+  return { entries, requested, actual, ...(shortfall ? { shortfall } : {}) };
+}
+
+function toEntries(items: readonly Item[], plannedSeconds: number): GeneratedEntry[] {
+  return items.map((item, position) => ({
     itemId: item.id,
     plannedSeconds,
     ...(position === 0 && item.status === 'known' ? { warmUp: true as const } : {}),
   }));
+}
 
-  return { entries, requested, actual, ...(shortfall ? { shortfall } : {}) };
+/**
+ * Mix (GEN-9): every slot comes from the whole library with the same due and
+ * weighting rules, then a Known warm-up opens when any Known item was drawn.
+ * `actual` counts what was drawn; `requested` puts any empty slots on the
+ * Learning side, so a small library reads "Only 4 items in your library".
+ */
+function mixSession(
+  input: GenerateInput,
+  live: readonly Item[],
+  slots: number,
+  plannedSeconds: number,
+  rng: Rng,
+): GenerateResult {
+  const chosen = pick(live, Math.min(slots, live.length), input, rng);
+  const known = chosen.filter((i) => i.status === 'known');
+  const learning = chosen.filter((i) => i.status === 'learning');
+  const actual = { known: known.length, learning: learning.length };
+  const requested = { known: known.length, learning: slots - known.length };
+  const entries = toEntries(order(known, learning, rng), plannedSeconds);
+  return {
+    entries,
+    requested,
+    actual,
+    ...(chosen.length < slots
+      ? { shortfall: { status: 'learning' as const, available: learning.length } }
+      : {}),
+  };
 }
 
 export const MODE_LABELS: Readonly<Record<SessionMode, string>> = {
   'just-play': 'Just Play',
   practice: 'Practice',
   challenge: 'Challenge',
+  mix: 'Mix',
 };
 
 const STATUS_WORDS: Readonly<Record<ItemStatus, string>> = { known: 'Known', learning: 'Learning' };
