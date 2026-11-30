@@ -21,6 +21,7 @@ import { useServices } from '../../app/AppContext';
 import { useWakeLock } from '../../app/wakeLock';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Sparkline } from '../../components/Sparkline';
+import { LazyScoreView } from '../../notation/LazyScoreView';
 import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
@@ -115,6 +116,8 @@ function RunningSession({
   };
   /** The "End session" confirmation is open. */
   const [confirmEnd, setConfirmEnd] = useState(false);
+  /** The item's score is open on the sheet. */
+  const [scoreOpen, setScoreOpen] = useState(false);
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
 
@@ -211,6 +214,8 @@ function RunningSession({
     }
   }
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
+  /** alphaTex to show for the item's score, if it has one. */
+  const score = item?.score?.kind === 'alphatex' ? item.score.source : undefined;
 
   function openNote() {
     if (!canNote) return;
@@ -256,6 +261,7 @@ function RunningSession({
   function nextItemNow() {
     setSuggestion(undefined);
     setNoteDraft(undefined);
+    setScoreOpen(false);
     dispatch({ type: 'next' });
   }
 
@@ -434,6 +440,21 @@ function RunningSession({
               <button type="button" className="link session__add-note" onClick={openNote}>
                 {notes.has(state.index) ? 'Edit note' : '+ note'}
               </button>
+            )}
+            {score !== undefined && (
+              <button
+                type="button"
+                className="key key--quiet session__score-toggle"
+                aria-pressed={scoreOpen}
+                onClick={() => setScoreOpen((o) => !o)}
+              >
+                Score
+              </button>
+            )}
+            {score !== undefined && scoreOpen && (
+              <div className="session__score">
+                <LazyScoreView tex={score} label={`Score for ${item?.name ?? 'this item'}`} />
+              </div>
             )}
             {phase === 'up-next' && nextItem !== undefined && (
               <p className="session__upnext">

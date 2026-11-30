@@ -604,3 +604,66 @@
   gap: var(--space-3);
   margin-top: var(--space-5);
 }
+
+/* Tabs (item editor: Details / Score) */
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  font: 600 16px/1.2 var(--font-interface);
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--pencil);
+  color: var(--ink);
+}
+
+.editor__panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.editor__tex {
+  width: 100%;
+  font: 400 16px/1.4 var(--font-numbers);
+}
+
+.editor__hint {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* Score (alphaTab): notation above tab, on the sheet colour. */
+.score {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.score__surface {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.score__surface--hidden {
+  display: none;
+}
+
+.score__error {
+  margin: 0;
+  color: var(--alert);
+}
+
+.score__loading {
+  margin: 0;
+  color: var(--ink-soft);
+}

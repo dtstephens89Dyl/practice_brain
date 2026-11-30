@@ -192,3 +192,7 @@ In `packages/core/src/resume.ts`. When the app opens, `findResumable(sessions, n
 ## Offline and updates (web)
 
 `vite-plugin-pwa` (generateSW) precaches the built app, fonts and icons, so after one visit the app opens offline; all data is already local in IndexedDB. The manifest makes it installable as a standalone window. Updates use the `prompt` strategy: when a new version is waiting, `apps/web/src/app/updates.ts` applies it (reloading the page) only while the app is on Home with no session open, so it never reloads mid-session.
+
+## Notation (web)
+
+alphaTab is loaded only through `apps/web/src/notation/alphatab.ts` (a dynamic import, so it stays out of the main bundle; tests mock that module). `ScoreView` renders alphaTex as notation above tab with colours read from the theme tokens, and `LazyScoreView` wraps it in `React.lazy`. The `@coderline/alphatab-vite` plugin copies alphaTab's fonts to `/font/`. alphaTex errors are shown as the first error diagnostic with its line (`notation/scoreError.ts`).
