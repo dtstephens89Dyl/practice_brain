@@ -28,3 +28,4 @@ export * from './scales';
 export * from './keys';
 export * from './tags';
 export * from './genres';
+export * from './backup';

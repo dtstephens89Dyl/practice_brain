@@ -14,6 +14,7 @@ import {
 } from './records';
 import {
   RecordNotFoundError,
+  type BackupRepository,
   type ItemRepository,
   type ReadOptions,
   type Repositories,
@@ -153,5 +154,28 @@ export function createMemoryRepositories(deps: RecordDeps): Repositories {
     },
   };
 
-  return { items: itemRepo, sessions: sessionRepo, scoreFiles: scoreFileRepo };
+  const all = <T extends RecordMeta>(table: Map<UUID, T>) =>
+    [...table.values()].sort(byCreatedAt).map(clone);
+  function refill<T extends RecordMeta>(table: Map<UUID, T>, rows: T[]) {
+    table.clear();
+    for (const r of rows) table.set(r.id, clone(r));
+  }
+  const backupRepo: BackupRepository = {
+    async exportAll() {
+      return {
+        items: all(items),
+        sessions: all(sessions),
+        sessionEntries: all(entries),
+        scoreFiles: all(files),
+      };
+    },
+    async replaceAll(t) {
+      refill(items, t.items);
+      refill(sessions, t.sessions);
+      refill(entries, t.sessionEntries);
+      refill(files, t.scoreFiles);
+    },
+  };
+
+  return { items: itemRepo, sessions: sessionRepo, scoreFiles: scoreFileRepo, backup: backupRepo };
 }

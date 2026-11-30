@@ -25,6 +25,7 @@ import { SoundToggle } from '../app/SoundToggle';
 import { KpiTile } from '../components/KpiTile';
 import { WeekBoxes } from '../components/WeekBoxes';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { BackupSettings } from '../app/BackupSettings';
 
 interface HomeProps {
   /** Goes to session setup. */
@@ -178,6 +179,7 @@ export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) 
         <h2 id="settings-heading">Settings</h2>
         <ThemeToggle />
         <SoundToggle />
+        <BackupSettings />
       </section>
     </main>
   );
