@@ -1,13 +1,21 @@
 import {
   ITEM_TYPES,
+  SCALES,
+  SCALE_KEYS,
   SCORE_FILE_ACCEPT,
   hasErrors,
+  isScaleId,
+  isScaleKey,
   normalizeItem,
+  positionCount,
+  positionLabel,
   validateItem,
   type ItemErrors,
   type ItemStatus,
   type ItemType,
   type NewItem,
+  type PositionSystem,
+  type ScaleId,
   type ScoreFormat,
   type ScoreRef,
   validateScoreFile,
@@ -15,6 +23,7 @@ import {
 import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
+import { generatedSource } from '../notation/generatedSource';
 
 /** A score file chosen in the editor, not yet stored. */
 export interface ScoreUpload {
@@ -48,6 +57,11 @@ interface FormValues {
   tags: string;
   /** alphaTex typed on the Score tab. */
   scoreTex: string;
+  /** A generated scale (scale items only); '' when none. */
+  scale: ScaleId | '';
+  scaleKey: string;
+  /** Position as "system:number", e.g. "caged:1" or "3nps:4". */
+  scalePosition: string;
 }
 
 const EMPTY: FormValues = {
@@ -60,7 +74,16 @@ const EMPTY: FormValues = {
   targetTempo: '',
   tags: '',
   scoreTex: '',
+  scale: '',
+  scaleKey: 'A',
+  scalePosition: 'caged:1',
 };
+
+/** The generator's key: the item's current or first key when it is one, else A. */
+function defaultScaleKey(item?: Partial<NewItem>): string {
+  const key = item?.currentKey ?? item?.keys?.[0];
+  return key !== undefined && (SCALE_KEYS as readonly string[]).includes(key) ? key : 'A';
+}
 
 export function toFormValues(item?: Partial<NewItem>): FormValues {
   if (item === undefined) return EMPTY;
@@ -74,6 +97,13 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: (item.tags ?? []).join(', '),
     scoreTex: item.score?.kind === 'alphatex' ? item.score.source : '',
+    ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
+      ? {
+          scale: item.score.scale,
+          scaleKey: isScaleKey(item.score.key) ? item.score.key : defaultScaleKey(item),
+          scalePosition: `${item.score.system ?? 'caged'}:${item.score.position}`,
+        }
+      : { scale: '' as const, scaleKey: defaultScaleKey(item), scalePosition: 'caged:1' }),
   };
 }
 
@@ -92,18 +122,33 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
     tags: splitList(v.tags),
-    score: toScore(v.scoreTex, base?.score, file),
+    score: toScore(v, file),
   };
 }
 
+function parsePosition(value: string): { system: PositionSystem; position: number } {
+  const [system, position] = value.split(':');
+  return { system: system === '3nps' ? '3nps' : 'caged', position: Number(position) || 1 };
+}
+
 /**
- * Typed alphaTex wins; clearing it removes an alphaTex score but keeps a
- * generated one. A stored file stays (with its chosen track) until removed.
+ * A stored file wins, then a generated scale (scale items only), then typed
+ * alphaTex. Clearing all three removes the score.
  */
-function toScore(tex: string, base?: ScoreRef, file?: AttachedFile): ScoreRef | undefined {
+function toScore(v: FormValues, file?: AttachedFile): ScoreRef | undefined {
   if (file?.kind === 'stored') return file.ref;
-  if (tex.trim() !== '') return { kind: 'alphatex', source: tex };
-  return base?.kind === 'generated-scale' ? base : undefined;
+  if (v.type === 'scale' && v.scale !== '') {
+    const { system, position } = parsePosition(v.scalePosition);
+    return {
+      kind: 'generated-scale',
+      scale: v.scale,
+      key: v.scaleKey,
+      position,
+      ...(system === 'caged' ? {} : { system }),
+    };
+  }
+  if (v.scoreTex.trim() !== '') return { kind: 'alphatex', source: v.scoreTex };
+  return undefined;
 }
 
 function initialFile(item?: Partial<NewItem>): AttachedFile | undefined {
@@ -125,6 +170,12 @@ function fileTrack(file: AttachedFile): number {
 }
 
 type EditorTab = 'details' | 'score';
+
+function GeneratedPreview({ score }: { score: Extract<ScoreRef, { kind: 'generated-scale' }> }) {
+  const source = generatedSource(score);
+  if (source === undefined) return null;
+  return <LazyScoreView source={source} label="Score preview" />;
+}
 
 interface ItemEditorProps {
   title: string;
@@ -175,6 +226,9 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
+
+  const preview = toScore(values, file);
+  const generated = preview?.kind === 'generated-scale' ? preview : undefined;
 
   const keyOptions = splitList(values.keys)
     .map((k) => k.trim())
@@ -389,7 +443,77 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             )}
           </>
         )}
-        {tab === 'score' && file === undefined && (
+        {tab === 'score' && file === undefined && values.type === 'scale' && (
+          <div className="editor__row">
+            <div className="field">
+              <label htmlFor={`${id}-scale`}>Generate a scale</label>
+              <select
+                id={`${id}-scale`}
+                value={values.scale}
+                onChange={(e) => {
+                  const scale = e.target.value as ScaleId | '';
+                  setValues((v) => ({
+                    ...v,
+                    scale,
+                    // Pentatonic scales have no 3-notes-per-string positions.
+                    scalePosition:
+                      scale !== '' &&
+                      parsePosition(v.scalePosition).system === '3nps' &&
+                      positionCount(scale, '3nps') === 0
+                        ? 'caged:1'
+                        : v.scalePosition,
+                  }));
+                }}
+              >
+                <option value="">None</option>
+                {SCALES.map((sc) => (
+                  <option key={sc.id} value={sc.id}>
+                    {sc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {values.scale !== '' && (
+              <>
+                <div className="field">
+                  <label htmlFor={`${id}-scale-key`}>Key</label>
+                  <select
+                    id={`${id}-scale-key`}
+                    value={values.scaleKey}
+                    onChange={(e) => set('scaleKey', e.target.value)}
+                  >
+                    {SCALE_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-scale-position`}>Position</label>
+                  <select
+                    id={`${id}-scale-position`}
+                    value={values.scalePosition}
+                    onChange={(e) => set('scalePosition', e.target.value)}
+                  >
+                    {(['caged', '3nps'] as const).flatMap((system) =>
+                      Array.from(
+                        { length: positionCount(values.scale as ScaleId, system) },
+                        (_, i) => (
+                          <option key={`${system}:${i + 1}`} value={`${system}:${i + 1}`}>
+                            {positionLabel(i + 1, system)}
+                          </option>
+                        ),
+                      ),
+                    )}
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {tab === 'score' && generated !== undefined && <GeneratedPreview score={generated} />}
+        {tab === 'score' && file === undefined && generated === undefined && (
           <>
             <div className="field">
               <label htmlFor={`${id}-file`}>Attach a file</label>

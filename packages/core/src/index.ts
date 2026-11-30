@@ -24,3 +24,4 @@ export * from './resume';
 export * from './progress';
 export * from './wrapup';
 export * from './scoreFiles';
+export * from './scales';

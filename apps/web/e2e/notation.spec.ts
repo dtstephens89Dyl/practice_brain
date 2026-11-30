@@ -81,3 +81,20 @@ test('imports a small test Guitar Pro file', async ({ page }) => {
     { timeout: 15_000 },
   );
 });
+
+test('generates a scale and regenerates it in a new key', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await page.getByLabel('Name').fill('Minor pentatonic');
+  await page.getByRole('tab', { name: 'Score' }).click();
+  await page.getByLabel('Generate a scale').selectOption({ label: 'Minor pentatonic' });
+
+  const preview = page.getByRole('img', { name: 'Score preview' });
+  await expect(preview).toContainText('A minor pentatonic', { timeout: 15_000 });
+  await page.getByLabel('Key').selectOption('C');
+  await expect(preview).toContainText('C minor pentatonic', { timeout: 15_000 });
+  await expect(page.locator('.score__error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Minor pentatonic' })).toBeVisible();
+});

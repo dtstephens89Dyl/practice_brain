@@ -147,3 +147,50 @@ describe('Score files', () => {
     expect(deleted?.data.length).toBe(0);
   });
 });
+
+describe('Generated scales', () => {
+  it('changing the key regenerates the score', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ItemEditor title="Add item" onSave={onSave} onCancel={() => {}} />);
+    await user.type(screen.getByLabelText('Name'), 'Minor pentatonic box 1');
+    await user.click(screen.getByRole('tab', { name: 'Score' }));
+    await user.selectOptions(screen.getByLabelText('Generate a scale'), 'Minor pentatonic');
+    expect(screen.queryByLabelText('alphaTex')).not.toBeInTheDocument();
+
+    // A minor pentatonic, position 1, starts on fret 5 of the low E.
+    expect(await screen.findByRole('img', { name: 'Score preview' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(created.at(-1)?.tex).toHaveBeenLastCalledWith(
+        expect.stringContaining('"A minor pentatonic" \\subtitle "Position 1" \\ks C :8 5.6 8.6'),
+      ),
+    );
+
+    // C minor pentatonic starts three frets higher, with three flats.
+    await user.selectOptions(screen.getByLabelText('Key'), 'C');
+    await waitFor(() =>
+      expect(created.at(-1)?.tex).toHaveBeenLastCalledWith(
+        expect.stringContaining('"C minor pentatonic" \\subtitle "Position 1" \\ks Eb :8 8.6 11.6'),
+      ),
+    );
+
+    await user.selectOptions(screen.getByLabelText('Position'), 'Position 2');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'scale',
+        score: { kind: 'generated-scale', scale: 'minor-pentatonic', key: 'C', position: 2 },
+      }),
+      undefined,
+    );
+  });
+
+  it('only scale items offer a generated scale', async () => {
+    const user = userEvent.setup();
+    render(<ItemEditor title="Add item" onSave={vi.fn()} onCancel={() => {}} />);
+    await user.selectOptions(screen.getByLabelText('Type'), 'Song');
+    await user.click(screen.getByRole('tab', { name: 'Score' }));
+    expect(screen.queryByLabelText('Generate a scale')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('alphaTex')).toBeInTheDocument();
+  });
+});
