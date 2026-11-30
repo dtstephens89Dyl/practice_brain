@@ -1,20 +1,27 @@
 import { useState } from 'react';
-import { AppProvider, type AppServices } from './app/AppContext';
+import { AppProvider, randomSeed, type AppServices } from './app/AppContext';
 import { createAppRepositories } from './data';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
+import { Setup } from './screens/Setup';
 import { ThemeProvider } from './theme/ThemeProvider';
 
-type Screen = 'home' | 'library';
+type Screen = 'home' | 'practice' | 'library';
 
 const SCREENS: { id: Screen; label: string }[] = [
   { id: 'home', label: 'Home' },
+  { id: 'practice', label: 'Practice' },
   { id: 'library', label: 'Library' },
 ];
 
 export function App({ services }: { services?: AppServices }) {
   const [appServices] = useState<AppServices>(
-    () => services ?? { repositories: createAppRepositories(), now: () => new Date() },
+    () =>
+      services ?? {
+        repositories: createAppRepositories(),
+        now: () => new Date(),
+        newSeed: randomSeed,
+      },
   );
   const [screen, setScreen] = useState<Screen>('home');
 
@@ -34,7 +41,9 @@ export function App({ services }: { services?: AppServices }) {
             </button>
           ))}
         </nav>
-        {screen === 'home' ? <Home /> : <Library />}
+        {screen === 'home' && <Home />}
+        {screen === 'practice' && <Setup />}
+        {screen === 'library' && <Library />}
       </AppProvider>
     </ThemeProvider>
   );
