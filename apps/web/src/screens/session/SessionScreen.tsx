@@ -1,0 +1,218 @@
+import {
+  MODE_LABELS,
+  initialSessionState,
+  remainingMs,
+  sessionReducer,
+  type Item,
+  type Outcome,
+  type Session,
+  type SessionEntry,
+} from '@practice-brain/core';
+import { useEffect, useReducer, useState } from 'react';
+import { useServices } from '../../app/AppContext';
+import { StatusChip } from '../../components/StatusChip';
+import { formatClock } from './format';
+
+export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
+  { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
+  { outcome: 'done', label: 'Done', shortcut: '2' },
+  { outcome: 'struggled', label: 'Struggled', shortcut: '3' },
+  { outcome: 'skipped', label: 'Skip', shortcut: '4' },
+];
+
+/** How long the Logging state stays before moving on by itself. */
+export const LOGGING_MS = 4000;
+
+interface Loaded {
+  session: Session;
+  entries: SessionEntry[];
+  items: Map<string, Item>;
+}
+
+export function SessionScreen({ sessionId, onExit }: { sessionId: string; onExit: () => void }) {
+  const { repositories } = useServices();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const session = await repositories.sessions.get(sessionId);
+      const entries = await repositories.sessions.listEntries(sessionId);
+      const items = await repositories.items.list({ includeDeleted: true });
+      if (live && session !== undefined) {
+        setLoaded({ session, entries, items: new Map(items.map((i) => [i.id, i])) });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [repositories, sessionId]);
+
+  if (loaded === null) return null;
+  return <RunningSession {...loaded} onExit={onExit} />;
+}
+
+function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: () => void }) {
+  const { now } = useServices();
+  const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
+    initialSessionState(es.map((e) => e.plannedSeconds)),
+  );
+  const [clock, setClock] = useState(() => now().getTime());
+
+  // While the timer runs, redraw once a second and let the reducer spot time-up.
+  const running = state.timer.runningSince !== undefined;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      const at = now().getTime();
+      setClock(at);
+      dispatch({ type: 'tick', at });
+    }, 250);
+    return () => clearInterval(id);
+  }, [running, now]);
+
+  // Logging moves on by itself after 4 seconds.
+  useEffect(() => {
+    if (state.phase !== 'logging') return;
+    const id = setTimeout(() => dispatch({ type: 'advance' }), LOGGING_MS);
+    return () => clearTimeout(id);
+  }, [state.phase, state.index]);
+
+  const at = () => now().getTime();
+  const entry = entries[state.index];
+  const item = entry === undefined ? undefined : items.get(entry.itemId);
+  const nextEntry = entries[state.index + 1];
+  const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
+  const remaining = remainingMs(state.timer, running ? clock : at());
+  const phase = state.phase === 'paused' ? (state.pausedFrom ?? 'ready') : state.phase;
+  const showLogKeys = phase === 'playing' || phase === 'time-up' || phase === 'logging';
+
+  return (
+    <div className={`session session--${state.phase}`} data-phase={state.phase}>
+      <header className="session__top">
+        <span className="session__mode">
+          {MODE_LABELS[session.mode]} · {session.lengthMinutes} min
+        </span>
+        <span className="session__progress">
+          <span>
+            Item {Math.min(state.index + 1, state.count)} of {state.count}
+          </span>
+          <span className="ticks" aria-hidden="true">
+            {entries.map((e, i) => (
+              <span
+                key={e.id}
+                className={`tick${i < state.index ? ' tick--done' : ''}${i === state.index ? ' tick--now' : ''}`}
+              />
+            ))}
+          </span>
+        </span>
+        {state.phase === 'paused' ? (
+          <button
+            type="button"
+            className="key"
+            onClick={() => dispatch({ type: 'resume', at: at() })}
+          >
+            Resume
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="key"
+            onClick={() => dispatch({ type: 'pause', at: at() })}
+            disabled={
+              state.phase !== 'ready' && state.phase !== 'playing' && state.phase !== 'time-up'
+            }
+          >
+            Pause
+          </button>
+        )}
+      </header>
+
+      {state.phase === 'wrap-up' ? (
+        <section className="session__main">
+          <div className="sheet session__sheet">
+            <h1 className="session__name">Session done</h1>
+          </div>
+        </section>
+      ) : (
+        <section className="session__main">
+          <article className="sheet session__sheet" aria-label="Item">
+            {item !== undefined && <StatusChip status={item.status} />}
+            <h1 className="session__name">{item?.name}</h1>
+            {item?.currentKey !== undefined && (
+              <p className="session__key">Key {item.currentKey}</p>
+            )}
+            {item !== undefined && item.tags.length > 0 && (
+              <p className="session__tags">{item.tags.join(' · ')}</p>
+            )}
+            {item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>}
+            {phase === 'up-next' && nextItem !== undefined && (
+              <p className="session__upnext">
+                <span className="label">Up next</span> {nextItem.name}
+              </p>
+            )}
+          </article>
+
+          <div className="session__readouts">
+            <div className="readout">
+              <span className="label">Time</span>
+              <span className={`timer${phase === 'time-up' ? ' timer--up' : ''}`} role="timer">
+                {formatClock(Math.max(0, remaining))}
+              </span>
+              {state.phase === 'paused' && <span className="paused-mark">paused</span>}
+            </div>
+            <div className="readout">
+              <span className="label">Tempo</span>
+              <span className="tempo">
+                <span className="tempo__now">{item?.tempo ?? '—'}</span>
+                <span className="tempo__goal">
+                  {item?.targetTempo === undefined ? 'bpm' : `/ ${item.targetTempo} goal`}
+                </span>
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <footer className="session__actions" aria-label="Actions">
+        {state.phase === 'wrap-up' && (
+          <button type="button" className="key key--primary action" onClick={onExit}>
+            Finish
+          </button>
+        )}
+        {phase === 'ready' && (
+          <button
+            type="button"
+            className="key key--primary action"
+            onClick={() => dispatch({ type: 'start', at: at() })}
+            disabled={state.phase === 'paused'}
+          >
+            Start item
+          </button>
+        )}
+        {phase === 'up-next' && (
+          <button
+            type="button"
+            className="key key--primary action"
+            onClick={() => dispatch({ type: 'next' })}
+          >
+            Next item
+          </button>
+        )}
+        {showLogKeys &&
+          LOG_KEYS.map((k) => (
+            <button
+              key={k.outcome}
+              type="button"
+              className={`key action action--log${k.outcome === 'done' && phase === 'playing' ? ' key--primary' : ''}${state.outcome === k.outcome ? ' action--down' : ''}`}
+              aria-pressed={phase === 'logging' ? state.outcome === k.outcome : undefined}
+              disabled={state.phase === 'paused' || phase === 'logging'}
+              onClick={() => dispatch({ type: 'log', outcome: k.outcome, at: at() })}
+            >
+              {k.label}
+            </button>
+          ))}
+      </footer>
+    </div>
+  );
+}

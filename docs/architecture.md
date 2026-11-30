@@ -176,3 +176,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 - **Ready to mark Known:** a Learning item with a target tempo whose last 3 logged entries (outcome not `skipped`), in 3 different sessions, all have `tempoEnd ≥ targetTempo`.
 - **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
 - **Library balance:** counts of Known, Learning and stale items.
+
+## Session state machine (core)
+
+`sessionReducer(state, event)` in `packages/core/src/session.ts` drives the session screen. Phases: `ready`, `playing`, `time-up`, `logging`, `up-next`, `paused`, `wrap-up`. Events that touch the clock carry their own timestamp (`at`, epoch ms), and the item timer is stored as time already run plus the start of the current stretch, so the countdown is computed from timestamps and stays right when the tab is in the background. Pause remembers the phase it came from and resume returns to it. The screen schedules the 4-second Logging hold and the once-a-second redraw; the reducer only decides transitions.

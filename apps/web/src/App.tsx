@@ -3,7 +3,7 @@ import { AppProvider, randomSeed, type AppServices } from './app/AppContext';
 import { createAppRepositories } from './data';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
-import { SessionPlaceholder } from './screens/SessionPlaceholder';
+import { SessionScreen } from './screens/session/SessionScreen';
 import { Setup } from './screens/Setup';
 import { ThemeProvider } from './theme/ThemeProvider';
 
@@ -30,28 +30,36 @@ export function App({ services }: { services?: AppServices }) {
   return (
     <ThemeProvider>
       <AppProvider services={appServices}>
-        <nav className="nav" aria-label="Main">
-          {SCREENS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="nav__link"
-              aria-current={screen === s.id ? 'page' : undefined}
-              onClick={() => {
-                setSessionId(null);
-                setScreen(s.id);
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
-        </nav>
+        {sessionId === null && (
+          <nav className="nav" aria-label="Main">
+            {SCREENS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="nav__link"
+                aria-current={screen === s.id ? 'page' : undefined}
+                onClick={() => {
+                  setSessionId(null);
+                  setScreen(s.id);
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </nav>
+        )}
         {screen === 'home' && <Home />}
         {screen === 'practice' &&
           (sessionId === null ? (
             <Setup onStarted={setSessionId} />
           ) : (
-            <SessionPlaceholder sessionId={sessionId} />
+            <SessionScreen
+              sessionId={sessionId}
+              onExit={() => {
+                setSessionId(null);
+                setScreen('home');
+              }}
+            />
           ))}
         {screen === 'library' && <Library />}
       </AppProvider>
