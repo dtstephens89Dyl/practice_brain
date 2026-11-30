@@ -16,6 +16,15 @@ How work moves from an idea to the live app. The goal is a `main` branch that al
 
 Merge the first story into `main`, then branch the second from the updated `main`. If the second has to start before the first merges, branch from the first, but keep the PR **targeting `main`**: its diff shows both stories until the first merges, then shrinks to its own changes. Never change a PR's base to another feature branch.
 
+## Keeping open PRs up to date
+
+"Squash and merge" turns a story's commits into one new commit on `main`. Any open branch that started from the old `main`, or from that story's branch, still holds the original commits, so GitHub shows a merge conflict after every merge even when nothing really clashes.
+
+1. **One story PR open at a time.** The next story is built on a local branch while the open PR is reviewed, but its PR only opens after the open one merges. Two open PRs that touch the same files will conflict as soon as one is squash-merged, even when they were up to date a minute earlier.
+2. **Right after a PR merges, bring the next branch up to date, then open its PR:** `git fetch origin main && git merge origin/main`, keep the branch's side for its own story's files, run typecheck, lint and tests, and push. Merge, don't rebase, so nothing is force-pushed. Claude does this as soon as it sees the merge.
+3. **Merge chained PRs in order.** A PR that says "branched from #NN" merges after #NN.
+4. **Before reviewing a PR, check it says "No conflicts with base branch".** If it doesn't, ask for the update in step 2 rather than resolving it in the GitHub editor.
+
 ## Story lifecycle
 
 1. **Write the story** in `docs/user-stories.md` with acceptance criteria and named tests, and open a GitHub issue with its ID.
