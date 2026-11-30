@@ -23,6 +23,29 @@ export function sessionsThisWeek(
   }).length;
 }
 
+/** Day labels for the week boxes, Monday first. */
+export const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+/**
+ * One flag per day of the current ISO week (Monday first, local time): true
+ * when that day has at least one completed session.
+ */
+export function practisedDaysThisWeek(
+  sessions: readonly Pick<Session, 'status' | 'startedAt' | 'deletedAt'>[],
+  now: Date,
+): boolean[] {
+  const start = weekStart(now);
+  const days = WEEK_DAYS.map(() => false);
+  for (const s of sessions) {
+    if (s.status !== 'completed' || s.deletedAt !== undefined) continue;
+    const started = new Date(s.startedAt);
+    const day = new Date(started.getFullYear(), started.getMonth(), started.getDate());
+    const index = Math.round((day.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+    if (index >= 0 && index < 7) days[index] = true;
+  }
+  return days;
+}
+
 /** How many sessions at goal it takes before suggesting Learning → Known. */
 export const READY_SESSIONS = 3;
 

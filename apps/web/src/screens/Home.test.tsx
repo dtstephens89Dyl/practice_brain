@@ -70,4 +70,29 @@ describe('Home', () => {
     expect((await services.repositories.sessions.get(sessionId))?.status).toBe('abandoned');
     expect(onWrapUp).not.toHaveBeenCalled();
   });
+
+  it('ticks the days with sessions', async () => {
+    const services = testServices();
+    const { sessions } = services.repositories;
+    // TEST_NOW's own day, twice, and one abandoned session that doesn't count.
+    for (const status of ['completed', 'completed', 'abandoned'] as const) {
+      await sessions.create({
+        mode: 'practice',
+        lengthMinutes: 15,
+        seed: 1,
+        status,
+        startedAt: TEST_NOW.toISOString(),
+      });
+    }
+    renderWithServices(<Home />, services);
+    expect(await screen.findByText('2 sessions this week')).toBeInTheDocument();
+    const today = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][TEST_NOW.getDay()] ?? '';
+    const days = screen.getAllByRole('listitem');
+    expect(days).toHaveLength(7);
+    for (const day of days) {
+      const ticked = day.textContent?.startsWith('✓') ?? false;
+      expect(ticked).toBe(day.textContent?.includes(today) ?? false);
+    }
+    expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
+  });
 });
