@@ -25,3 +25,22 @@ describe('score files', () => {
     expect(scoreFormat('d.mid')).toBeUndefined();
   });
 });
+
+describe('score import (NOT-5)', () => {
+  it('builds a learning song named from the title, else the file name', async () => {
+    const { importedSong, importSummary } = await import('../src/index');
+    expect(importedSong({ title: ' Etude ', tempo: 96.4 }, 'x.gp')).toEqual({
+      name: 'Etude',
+      type: 'song',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      tempo: 96,
+    });
+    expect(importedSong({ tempo: 900 }, 'riff.musicxml')).not.toHaveProperty('tempo');
+    expect(importedSong({}, 'riff.musicxml').name).toBe('riff');
+    expect(
+      importSummary(4, [{ fileName: 'notes.pdf', reason: "That file type isn't supported" }]),
+    ).toBe("Imported 4 songs. Skipped 1: notes.pdf (That file type isn't supported).");
+  });
+});

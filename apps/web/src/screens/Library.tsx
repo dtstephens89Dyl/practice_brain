@@ -1,6 +1,12 @@
 import {
+  SCORE_FILE_ACCEPT,
+  SCORE_FILE_MESSAGES,
   STALE_DAYS,
   browseLibrary,
+  importSummary,
+  importedSong,
+  validateScoreFile,
+  type SkippedFile,
   daysSincePlayed,
   otherStatus,
   statusPatch,
@@ -10,12 +16,13 @@ import {
   type NewItem,
   type ScoreRef,
 } from '@practice-brain/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useServices } from '../app/AppContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
 import { Toast } from '../components/Toast';
 import { ItemEditor, type ScoreUpload } from './ItemEditor';
+import { readScoreInfo } from '../notation/readScore';
 import { itemMeta } from './labels';
 import { TempoHistory } from '../components/TempoHistory';
 
@@ -69,6 +76,8 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<LibrarySort>('stale');
   const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<string>();
   const dismissToast = useCallback(() => setRemoved(null), []);
   const cancelRemove = useCallback(() => setConfirming(false), []);
 
@@ -105,6 +114,44 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     }
     reload();
     setMode({ kind: 'list' });
+  }
+
+  /** NOT-5: each valid file becomes a Learning song with the file on track 1. */
+  async function importScores(e: ChangeEvent<HTMLInputElement>) {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = '';
+    if (files.length === 0) return;
+    setImporting(true);
+    setImportResult(undefined);
+    let imported = 0;
+    const skipped: SkippedFile[] = [];
+    for (const file of files) {
+      const checked = validateScoreFile(file);
+      if ('error' in checked) {
+        skipped.push({ fileName: file.name, reason: checked.error });
+        continue;
+      }
+      const data = new Uint8Array(await file.arrayBuffer());
+      let info;
+      try {
+        info = await readScoreInfo(data);
+      } catch {
+        skipped.push({ fileName: file.name, reason: SCORE_FILE_MESSAGES.unreadable });
+        continue;
+      }
+      const created = await repositories.items.create(importedSong(info, file.name));
+      const score = await storeFile(created.id, {
+        fileName: file.name,
+        format: checked.format,
+        data,
+        track: 0,
+      });
+      await repositories.items.update(created.id, { score });
+      imported += 1;
+    }
+    setImporting(false);
+    setImportResult(importSummary(imported, skipped));
+    reload();
   }
 
   async function toggleStatus(item: Item) {
@@ -199,6 +246,19 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     <main className="page">
       <header className="page__header">
         <h1>Library</h1>
+        {items !== null && (
+          <label className="key library__import-key">
+            {importing ? 'Importing…' : 'Import scores'}
+            <input
+              type="file"
+              className="visually-hidden"
+              multiple
+              accept={SCORE_FILE_ACCEPT}
+              disabled={importing}
+              onChange={(e) => void importScores(e)}
+            />
+          </label>
+        )}
         {items !== null && items.length > 0 && (
           <button
             type="button"
@@ -209,6 +269,12 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
           </button>
         )}
       </header>
+
+      {importResult !== undefined && (
+        <p className="library__import" role="status">
+          {importResult}
+        </p>
+      )}
 
       {items !== null && items.length === 0 && (
         <div className="empty">
