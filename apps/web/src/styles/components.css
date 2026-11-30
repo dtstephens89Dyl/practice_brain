@@ -380,6 +380,29 @@
   font: 400 18px/1.5 var(--font-interface);
 }
 
+.backup {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.backup__actions,
+.backup__pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backup__import {
+  display: inline-flex;
+  align-items: center;
+}
+
+.backup__import:focus-within {
+  outline: 3px solid var(--pencil);
+  outline-offset: 2px;
+}
+
 .library__title {
   display: grid;
   justify-items: start;

@@ -11,6 +11,7 @@
  *   hide it unless `includeDeleted` is passed;
  * - lists come back oldest first; session entries come back in position order.
  */
+import type { BackupTables } from './backup';
 import type {
   Item,
   ItemPatch,
@@ -67,10 +68,19 @@ export interface ScoreFileRepository {
   delete(id: UUID): Promise<void>;
 }
 
+/** Whole-library export and import (FND-6). Records keep their ids and timestamps. */
+export interface BackupRepository {
+  /** Every record in all four tables, soft-deleted ones included. */
+  exportAll(): Promise<BackupTables>;
+  /** Replaces all stored data with these records, in one write. */
+  replaceAll(tables: BackupTables): Promise<void>;
+}
+
 export interface Repositories {
   items: ItemRepository;
   sessions: SessionRepository;
   scoreFiles: ScoreFileRepository;
+  backup: BackupRepository;
 }
 
 export class RecordNotFoundError extends Error {

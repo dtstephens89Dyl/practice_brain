@@ -166,6 +166,31 @@ export const contract: Record<string, (make: MakeRepositories) => Promise<void>>
     expect(logged.updatedAt > e.updatedAt).toBe(true);
     expect(await sessions.listEntries(s.id)).toEqual([logged]);
   },
+
+  async 'backup export and replace keep every record as stored'(make) {
+    const source = await make();
+    const kept = await source.items.create(item());
+    const gone = await source.items.create(item({ name: 'Old lick' }));
+    await source.items.delete(gone.id);
+    const s = await source.sessions.create(session());
+    await source.sessions.createEntries([
+      { sessionId: s.id, itemId: kept.id, position: 0, plannedSeconds: 300 },
+    ]);
+    await source.scoreFiles.create({
+      itemId: kept.id,
+      fileName: 'a.gp',
+      format: 'gp',
+      data: new Uint8Array([1, 2, 3]),
+    });
+    const exported = await source.backup.exportAll();
+    expect(exported.items).toHaveLength(2);
+
+    const target = await make();
+    await target.items.create(item({ name: 'Replaced' }));
+    await target.backup.replaceAll(exported);
+    expect(await target.backup.exportAll()).toEqual(exported);
+    expect((await target.items.list()).map((i) => i.name)).toEqual(['A Dorian, position 5']);
+  },
 };
 
 /** Runs every contract check; fails naming the first check that broke. */

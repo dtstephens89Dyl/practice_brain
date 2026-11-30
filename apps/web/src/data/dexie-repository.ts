@@ -5,6 +5,7 @@ import {
   stampNew,
   stampRestore,
   stampUpdate,
+  type BackupRepository,
   type Item,
   type ItemRepository,
   type ReadOptions,
@@ -138,5 +139,31 @@ export function createDexieRepositories(db: PracticeBrainDb, deps: RecordDeps): 
       }),
   };
 
-  return { items, sessions, scoreFiles };
+  const all = async <T extends RecordMeta, I>(table: Table<T, UUID, I>) =>
+    (await table.toArray()).sort(byCreatedAt);
+  const backup: BackupRepository = {
+    async exportAll() {
+      return {
+        items: await all(db.items),
+        sessions: await all(db.sessions),
+        sessionEntries: await all(db.sessionEntries),
+        scoreFiles: await all(db.scoreFiles),
+      };
+    },
+    replaceAll: (t) =>
+      db.transaction('rw', [db.items, db.sessions, db.sessionEntries, db.scoreFiles], async () => {
+        await Promise.all([
+          db.items.clear(),
+          db.sessions.clear(),
+          db.sessionEntries.clear(),
+          db.scoreFiles.clear(),
+        ]);
+        await db.items.bulkAdd(t.items);
+        await db.sessions.bulkAdd(t.sessions);
+        await db.sessionEntries.bulkAdd(t.sessionEntries);
+        await db.scoreFiles.bulkAdd(t.scoreFiles);
+      }),
+  };
+
+  return { items, sessions, scoreFiles, backup };
 }
