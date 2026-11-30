@@ -83,6 +83,7 @@ export function Setup({ onStarted }: SetupProps) {
           itemId: e.itemId,
           position,
           plannedSeconds: e.plannedSeconds,
+          ...(e.warmUp ? { warmUp: true } : {}),
         })),
       );
       onStarted?.(session.id);

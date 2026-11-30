@@ -1,5 +1,12 @@
 import {
+  BREAK_MESSAGE,
+  BREAK_SECONDS,
   MODE_LABELS,
+  TENSION_REMINDER,
+  WARM_UP_PERCENT,
+  breakAfterIndex,
+  hadTension,
+  warmUpTempo,
   NOTE_MAX_LENGTH,
   actualSeconds,
   atGoal,
@@ -27,6 +34,7 @@ import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
 import { WrapUp } from './WrapUp';
 import { keyLabel } from '../labels';
+import { formatClock } from './format';
 
 export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
   { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
@@ -121,6 +129,10 @@ function RunningSession({
   const [scoreOpen, setScoreOpen] = useState(false);
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
+  /** Entries marked Tension this session, by entry index (GEN-6). */
+  const [tensions, setTensions] = useState<ReadonlySet<number>>(new Set());
+  /** When the mid-session break started (epoch ms), or 'done' once it's over. */
+  const [breakAt, setBreakAt] = useState<number | 'done'>();
 
   // A resumed session picks up in Ready at its first unlogged entry.
   const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
@@ -164,7 +176,36 @@ function RunningSession({
   const item = entry === undefined ? undefined : items.get(entry.itemId);
   /** The item as it was when the session loaded, for tempoStart. */
   const original = entry === undefined ? undefined : loadedItems.get(entry.itemId);
-  const tempo = tempos.has(state.index) ? tempos.get(state.index) : original?.tempo;
+  /** GEN-6: a warm-up is planned at 70% of the item's tempo. */
+  const warmUp = entry?.warmUp === true;
+  const plannedTempo = warmUp ? warmUpTempo(original?.tempo) : original?.tempo;
+  const tempo = tempos.has(state.index) ? tempos.get(state.index) : plannedTempo;
+  /** The item was marked Tension the last time it was played (GEN-6). */
+  const tense = item !== undefined && hadTension(history, item.id, session.id);
+  /** GEN-6: one break after the middle item of a 45- or 60-minute session. */
+  const onBreak =
+    state.phase === 'up-next' &&
+    breakAt !== 'done' &&
+    state.index === breakAfterIndex(session.lengthMinutes, state.count);
+
+  // The break counts down 2 minutes, then moves on by itself.
+  useEffect(() => {
+    if (!onBreak) return;
+    const startedAt = typeof breakAt === 'number' ? breakAt : now().getTime();
+    const id = setInterval(() => {
+      const t = now().getTime();
+      setClock(t);
+      if (breakAt === undefined) setBreakAt(startedAt);
+      if (t - startedAt >= BREAK_SECONDS * 1000) {
+        setBreakAt('done');
+        setSuggestion(undefined);
+        setNoteDraft(undefined);
+        setScoreOpen(false);
+        dispatch({ type: 'next' });
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [onBreak, breakAt, now]);
   /** The focus this entry is played with: the item's focus when the session loaded. */
   const focus = original?.focus;
   const canNudge =
@@ -193,13 +234,13 @@ function RunningSession({
     const atMs = at();
     loggedAt.current = atMs;
     dispatch({ type: 'log', outcome, at: atMs });
-    setSuggestion(outcome === 'nailed' ? nailedSuggestion(tempo) : undefined);
+    setSuggestion(outcome === 'nailed' ? nailedSuggestion(tempo, { tension: tense }) : undefined);
     save(
       {
         outcome,
         actualSeconds: actualSeconds(state.timer, atMs),
         key: item.currentKey,
-        tempoStart: original?.tempo,
+        tempoStart: plannedTempo,
         tempoEnd: tempo,
         ...(focus === undefined ? {} : { focus }),
       },
@@ -213,7 +254,7 @@ function RunningSession({
     setTempos((m) => new Map(m).set(state.index, next));
     if (state.phase === 'logging') {
       setHoldKey((k) => k + 1);
-      if (state.outcome === 'nailed') setSuggestion(nailedSuggestion(next));
+      if (state.outcome === 'nailed') setSuggestion(nailedSuggestion(next, { tension: tense }));
       save({ tempoEnd: next }, loggedAt.current);
     }
   }
@@ -257,6 +298,20 @@ function RunningSession({
     );
   }
 
+  /** GEN-6: marks (or unmarks) the entry as played with tension. */
+  function toggleTension() {
+    if (entry === undefined) return;
+    const on = !tensions.has(state.index);
+    setTensions((set) => {
+      const next = new Set(set);
+      if (on) next.add(state.index);
+      else next.delete(state.index);
+      return next;
+    });
+    if (state.phase === 'logging') setHoldKey((k) => k + 1);
+    track(repositories.sessions.updateEntry(entry.id, { tension: on ? true : undefined }));
+  }
+
   /** SES-9: the note becomes the item's focus from its next entry on. */
   function noteToFocus() {
     const text = notes.get(state.index);
@@ -285,6 +340,7 @@ function RunningSession({
   }
 
   function nextItemNow() {
+    if (onBreak) setBreakAt('done');
     setSuggestion(undefined);
     setNoteDraft(undefined);
     setScoreOpen(false);
@@ -355,6 +411,10 @@ function RunningSession({
   const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
   const readAt = running ? clock : at();
   const phase = state.phase === 'paused' ? (state.pausedFrom ?? 'ready') : state.phase;
+  const breakLeftMs = Math.max(
+    0,
+    BREAK_SECONDS * 1000 - (typeof breakAt === 'number' ? Math.max(0, clock - breakAt) : 0),
+  );
   const showLogKeys = phase === 'playing' || phase === 'time-up' || phase === 'logging';
 
   return (
@@ -425,11 +485,31 @@ function RunningSession({
             <WrapUp session={session} saved={saved} />
           </div>
         </section>
+      ) : onBreak ? (
+        <section className="session__main">
+          <article className="sheet session__sheet session__break" aria-label="Break">
+            <h1 className="session__name">{BREAK_MESSAGE}</h1>
+            {nextItem !== undefined && (
+              <p className="session__upnext">
+                <span className="label">Up next</span> {nextItem.name}
+              </p>
+            )}
+          </article>
+          <div className="session__readouts">
+            <div className="readout">
+              <span className="label">Break</span>
+              <span className="timer" role="timer" aria-live="off">
+                {formatClock(breakLeftMs)}
+              </span>
+            </div>
+          </div>
+        </section>
       ) : (
         <section className="session__main">
           <article className="sheet session__sheet" aria-label="Item">
             {item !== undefined && <StatusChip status={item.status} />}
             <h1 className="session__name">{item?.name}</h1>
+            {warmUp && <p className="session__warmup label">Warm-up · {WARM_UP_PERCENT}%</p>}
             {focus !== undefined && <p className="session__focus">{focus}</p>}
             {item?.currentKey !== undefined && (
               <p className="session__key">Key {keyLabel(item)}</p>
@@ -460,6 +540,8 @@ function RunningSession({
               <p className="pencil-note">{notes.get(state.index)}</p>
             ) : suggestion !== undefined ? (
               <p className="pencil-note">{suggestion}</p>
+            ) : tense ? (
+              <p className="pencil-note">{TENSION_REMINDER}</p>
             ) : (
               item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
             )}
@@ -476,6 +558,16 @@ function RunningSession({
                 onClick={noteToFocus}
               >
                 {item?.focus === notes.get(state.index) ? 'Next focus set' : 'Use as next focus'}
+              </button>
+            )}
+            {canNote && !noteOpen && (
+              <button
+                type="button"
+                className="link session__add-note"
+                aria-pressed={tensions.has(state.index)}
+                onClick={toggleTension}
+              >
+                Tension
               </button>
             )}
             {score !== undefined && !scoreOpen && scoreToggle}
@@ -562,7 +654,7 @@ function RunningSession({
         )}
         {phase === 'up-next' && (
           <button type="button" className="key key--primary action" onClick={nextItemNow}>
-            Next item
+            {onBreak ? 'Skip break' : 'Next item'}
           </button>
         )}
         {showLogKeys &&

@@ -121,6 +121,8 @@ interface SessionEntry {
   tempoEnd?: number;         // tempo after nudges
   note?: string;             // pencil note written during this entry
   focus?: string;            // the item's focus when this entry was played (SES-9)
+  warmUp?: boolean;          // the Known warm-up at position 0 (GEN-6)
+  tension?: boolean;         // marked Tension on the note sheet (GEN-6)
   createdAt: ISODate;
   updatedAt: ISODate;
   deletedAt?: ISODate;
@@ -160,7 +162,9 @@ Rules:
    - ×1.5 if the item's most recent logged outcome was `struggled`.
    - Items with `days ≥ 14` are **stale**. Every stale item in a pool is picked before any non-stale item in that pool, most stale first, until the pool's slots are full. "Most stale" uses the real, uncapped days (never played counts as 30); ties break by the seed.
    - The item's last outcome is not stored on the item: the caller passes `lastOutcomes`, built with `latestOutcomes(entries)` (latest by `updatedAt`).
-6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up). The rest are shuffled with the same seeded RNG.
+6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up, `warmUp: true` on the entry). The rest are shuffled with the same seeded RNG.
+   - **Warm-up tempo (GEN-6):** the warm-up is played at `warmUpTempo(tempo)` = 70% of the item's tempo, rounded, never below 40. The session screen shows "Warm-up · 70%".
+   - **Break (GEN-6):** a 45 or 60 minute session gets one 2-minute break after entry `breakAfterIndex(length, count)` = `floor((count − 1) / 2)`. It is not an entry and adds no practice time. "Skip break" (Space or Page Down) moves on early.
 7. **Determinism.** The same input and seed always produce the same output. Reshuffle = same input with a new seed.
 8. **Empty library.** Returns zero entries and the UI shows an empty state.
 
@@ -168,9 +172,9 @@ Rules:
 
 `applyOutcome(item, entry, now)` in `packages/core/src/logging.ts` returns the updated item:
 
-- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present; set `currentKey = entry.key` when present; set `lastNote` when the entry has a note.
+- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present, except that a warm-up never lowers the stored tempo (it only raises it when nudged above); set `currentKey = entry.key` when present; set `lastNote` when the entry has a note.
 - `skipped`: change nothing except `lastNote` if a note was written. Skipping does not count as playing.
-- `nailed` on an item with a tempo: the wrap-up suggests `tempo + 4` for next time ("Clean at 112. Try 116 next time."). It is a suggestion, not an automatic change.
+- `nailed` on an item with a tempo: the wrap-up suggests `tempo + 4` for next time ("Clean at 112. Try 116 next time."). It is a suggestion, not an automatic change. When the item's last logged entry before this session was marked `tension` (`hadTension`), no suggestion is offered and the note zone shows "Last time: tension. Stay loose." instead of the last note.
 
 ## Progress rules (core)
 

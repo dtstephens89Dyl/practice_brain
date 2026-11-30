@@ -117,6 +117,10 @@ export interface SessionEntry extends RecordMeta {
   note?: string;
   /** The item's focus when this entry was played (SES-9). */
   focus?: string;
+  /** The Known warm-up that opens a session, planned at 70% tempo (GEN-6). */
+  warmUp?: boolean;
+  /** Marked in the pencil note sheet: playing it felt tense (GEN-6). */
+  tension?: boolean;
 }
 
 /** Fields the repository owns: callers never set these directly. */
