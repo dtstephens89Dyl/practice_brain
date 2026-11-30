@@ -70,6 +70,8 @@ export interface Item extends RecordMeta {
   /** Latest pencil note, at most 60 characters. */
   lastNote?: string;
   score?: ScoreRef;
+  /** Move to the next key after each play (GEN-7). Unset means on for scales. */
+  rotateKeys?: boolean;
   /** Hide the score in sessions until Peek (SES-11). Only set with a score. */
   fromMemory?: boolean;
   /** Set when an entry is logged with any outcome except 'skipped'. */

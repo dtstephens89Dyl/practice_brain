@@ -3,7 +3,14 @@ import { applyOutcome, nailedSuggestion, outcomePatch, type Outcome } from '../s
 import { storedItem } from './fixtures';
 
 const now = new Date('2026-11-30T09:00:00.000Z');
-const item = storedItem({ keys: ['A', 'D'], currentKey: 'A', tempo: 100, daysAgo: 5 });
+// Rotation off: currentKey becomes the key played (GEN-7 covers rotation).
+const item = storedItem({
+  keys: ['A', 'D'],
+  currentKey: 'A',
+  tempo: 100,
+  daysAgo: 5,
+  rotateKeys: false,
+});
 
 describe('logging rules', () => {
   it('applyOutcome sets lastPlayedAt for nailed, done and struggled', () => {

@@ -69,7 +69,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, test, build and the Playwr
 
 ## Out of scope for the MVP
 
-Built-in metronome, automatic key cycling, streaks, multiple users / accounts, sharing routines, sync, mobile app. Don't build these without Dylan asking.
+Built-in metronome, streaks, multiple users / accounts, sharing routines, sync, mobile app. Don't build these without Dylan asking.
 
 ## Content rule
 

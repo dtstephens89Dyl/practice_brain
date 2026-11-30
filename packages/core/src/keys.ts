@@ -2,6 +2,7 @@
  * Key names. Keys are stored as ASCII (`C#`, `Db`) and shown with ♯ and ♭.
  * The picker offers the 17 roots the scale generator uses (`SCALE_KEYS`).
  */
+import type { Item } from './model';
 import { SCALE_KEYS } from './scales';
 
 export type KeyName = (typeof SCALE_KEYS)[number];
@@ -37,4 +38,26 @@ export function sortKeys(keys: readonly string[]): string[] {
   const known = KEYS.filter((k) => keys.includes(k));
   const other = keys.filter((k) => !(KEYS as readonly string[]).includes(k));
   return [...known, ...other];
+}
+
+/** Whether logging moves the item to its next key (GEN-7): on by default for scales. */
+export function rotatesKeys(item: Pick<Item, 'type' | 'rotateKeys'>): boolean {
+  return item.rotateKeys ?? item.type === 'scale';
+}
+
+/** The key after `key` in `keys`, wrapping round; `key` itself when it isn't listed. */
+export function nextKey(keys: readonly string[], key: string): string {
+  const i = keys.indexOf(key);
+  return i === -1 ? key : (keys[(i + 1) % keys.length] as string);
+}
+
+/**
+ * The item's current key after an entry in `played` is logged: the next key
+ * when the item rotates and has two or more keys, else the key played.
+ */
+export function keyAfterPlaying(
+  item: Pick<Item, 'type' | 'rotateKeys' | 'keys'>,
+  played: string,
+): string {
+  return rotatesKeys(item) && item.keys.length >= 2 ? nextKey(item.keys, played) : played;
 }

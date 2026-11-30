@@ -150,3 +150,17 @@ describe('Item editor: focus (SES-9)', () => {
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ focus: 'Even 16ths' });
   });
 });
+
+describe('Item editor: rotate keys (GEN-7)', () => {
+  it('rotate keys is on for a new scale and off for other types', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor();
+    const rotate = screen.getByLabelText('Rotate keys');
+    expect(rotate).toBeChecked();
+    await user.selectOptions(screen.getByLabelText('Type'), 'lick');
+    expect(rotate).not.toBeChecked();
+    await user.type(screen.getByLabelText('Name'), 'Blues lick');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ rotateKeys: false });
+  });
+});
