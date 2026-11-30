@@ -81,8 +81,8 @@ As Dylan, I want the Paper and Stage themes and the notebook type, so that the a
 
 **Acceptance criteria**
 - Given `styles/tokens.css`, then it defines every colour token in the design bible (`--paper`, `--sheet`, `--rule`, `--ink`, `--ink-soft`, `--pencil`, `--known`, `--learning`, `--alert`) for both themes, plus the spacing scale, corners and offset shadow.
-- Given my system is in dark mode, when I open the app, then the Stage theme is used; otherwise Paper.
-- Given the theme toggle in settings, when I pick Paper or Stage, then that choice overrides the system setting and is remembered.
+- ~~Given my system is in dark mode, when I open the app, then the Stage theme is used; otherwise Paper.~~ Replaced by FND-5: one "Dark mode" switch, off by default, that ignores the system setting.
+- ~~Given the theme toggle in settings, when I pick Paper or Stage, then that choice overrides the system setting and is remembered.~~ Replaced by FND-5.
 - Given any page, then the background shows ruled lines every 32 px in `--rule` on `--paper`.
 - Fonts Fraunces, IBM Plex Mono, IBM Plex Sans and Caveat load and are self-hosted so they work offline.
 - Given `prefers-reduced-motion`, then transitions are cuts.

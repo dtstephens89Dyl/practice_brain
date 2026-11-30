@@ -2,9 +2,10 @@
  * Design tokens (docs/design-bible.md). Components use only these variables:
  * no raw hex colours outside this file.
  *
- * Paper is the default. Stage applies when the system prefers dark, unless
- * the player picked Paper, or whenever they picked Stage. The theme code sets
- * data-theme on <html>; the media query covers the moment before it runs.
+ * Paper (Light) is the default. Stage (Dark) applies when the "Dark mode"
+ * switch is on; the system dark setting is ignored. A script in index.html
+ * sets data-theme on <html> before the first paint, then the theme code
+ * keeps it in sync.
  */
 
 :root {
@@ -57,23 +58,7 @@
   --motion: 250ms;
 }
 
-/* Stage (dark), when the system prefers dark and Paper was not picked. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='paper']) {
-    color-scheme: dark;
-    --paper: #14181d;
-    --sheet: #1d232a;
-    --rule: #2a323b;
-    --ink: #e8ebe4;
-    --ink-soft: #9aa5b1;
-    --pencil: #8fb0ff;
-    --known: #5fcf9a;
-    --learning: #ffb020;
-    --alert: #ff7a5c;
-  }
-}
-
-/* Stage (dark), when picked or resolved by the theme code. */
+/* Stage (dark), when Dark mode is on. */
 :root[data-theme='stage'] {
   color-scheme: dark;
   --paper: #14181d;
