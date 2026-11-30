@@ -756,8 +756,35 @@
 /* Score (alphaTab): notation above tab, on the sheet colour. */
 .score {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: var(--space-2);
   min-height: 0;
+}
+
+/*
+ * NOT-9: the score scrolls inside its own area, so a long score is never cut
+ * off and the page itself never scrolls. alphaTab fits it to this width.
+ */
+.score__viewport {
+  min-height: 0;
+  max-height: 70vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.score__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.score__zoom-level {
+  min-width: 4ch;
+  text-align: center;
+  font: 500 16px/1 var(--font-numbers);
+  color: var(--ink-soft);
 }
 
 .score__surface {

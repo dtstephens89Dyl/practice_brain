@@ -232,6 +232,28 @@ As Dylan, I want each item to come back when it's due, sooner if I struggle and 
 - Unit: `a learning item played today is not picked again today`
 - Unit: `items without an interval start at 7 or 2 days`
 
+### NOT-9 See the whole score
+
+Added from Dylan's feedback on NOT-5: an imported Guitar Pro song was cut off below its first lines. Built next after GEN-8 because it affects a core feature.
+
+As Dylan, I want to see a whole imported score, not just its top, so that I can play a real song from the music stand.
+
+**Why it's cut off today:** in a session the score sits in a fixed-height panel with `overflow: hidden`, alphaTab draws it at full size with scrolling turned off (`scrollMode: 'Off'`), and there's no zoom. A Guitar Pro song is many systems tall, so everything below the first few lines is clipped and can't be reached.
+
+**Acceptance criteria**
+- Given a score longer than the score panel, then the panel scrolls vertically inside its own zone, so every bar can be reached. The page itself still never scrolls, and the other three zones don't move (design bible).
+- Given any score, then it is drawn to the panel's width: nothing is cut off on the right at 1440×900 or 1024×768.
+- Given playback, then the panel follows the cursor so the bar being played stays in view (alphaTab's scroll element is the panel).
+- Given the score row, then "−" and "+" keys zoom the notation in steps (75%, 100%, 125%, 150%; default 100%). The zoom is remembered on this device. At 100% the tab numbers stay readable from a laptop on a music stand.
+- Given the keyboard, then ↑ and ↓ scroll the score while it is open (the pedal keys keep their session meanings).
+- The editor's score preview follows the same rules: nothing clipped, and the whole score can be reached.
+- The design bible's session layout and controls table describe the score panel, zoom and ↑/↓.
+
+**Tests**
+- E2E: `a long score scrolls to its last bar without scrolling the page` (1440×900 and 1024×768, using a long fixture score written for the test)
+- Component: `zoom keys change the score scale and are remembered`
+- Component: `playback scrolls the score panel, not the page`
+
 ### GEN-9 Mix mode
 
 As Dylan, I want a mode that ignores Known and Learning, so that some days I just get a random spread of my whole library.
