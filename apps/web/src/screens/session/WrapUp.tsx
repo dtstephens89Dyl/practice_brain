@@ -1,5 +1,6 @@
 import {
   READY_PROMPT,
+  milestoneLine,
   pinSuggestion,
   playedItems,
   statusPatch,
@@ -56,6 +57,10 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
         <span className="label">Minutes played</span>
         <span className="wrapup__minutes">{summary.minutesPlayed}</span>
       </div>
+      {/* PRG-7: one quiet pencil line, nothing more. */}
+      {summary.milestone !== undefined && (
+        <p className="pencil-note wrapup__milestone">{milestoneLine(summary.milestone)}</p>
+      )}
 
       {summary.tempoGains.length > 0 && (
         <section aria-labelledby="gains-heading">

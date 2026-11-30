@@ -191,6 +191,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 - **Tempo gain for a Learning item over a period:** its clean tempo at the end of the period minus its clean tempo before the period. Items with no clean tempo before the period don't count.
 - **Ready to mark Known:** a Learning item with a target tempo that was logged `nailed` with `tempoEnd ≥ targetTempo` in 3 different sessions.
 - **Practice time (PRG-6, `practiceTime.ts`):** the sum of `actualSeconds`, overtime included, over entries logged with any outcome except `skipped`. Breaks and unplayed entries add nothing. Home's This week tile shows it this ISO week and all time ("2 h 5 min this week", "42 h 10 min practised"; minutes only under an hour).
+- **Milestones (PRG-7):** 10, 25, 50 and 100 hours, then every 100 hours. The wrap-up shows one pencil line ("100 hours practised.") when the session's logged time takes the total past one, worked out from the total before the session (other sessions' entries logged up to its last entry) and after it, so each shows once. A session passing two shows the higher. No badge, sound, animation or Home banner.
 - **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
 - **Library balance:** counts of Known, Learning and due items (GEN-8).
 

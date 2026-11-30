@@ -1,5 +1,6 @@
 import { nailedSuggestion } from './logging';
 import type { Item, SessionEntry, UUID } from './model';
+import { milestoneCrossed, practiceSeconds } from './practiceTime';
 import { isReadyToMarkKnown } from './progress';
 import { isDue, overdueRatio } from './review';
 
@@ -23,6 +24,8 @@ export interface WrapUpSummary {
   readyToMarkKnown: Item[];
   /** Due items (not in this session) the next session will favour, most overdue first (GEN-8). */
   favourNext: Item[];
+  /** PRG-7: the hours milestone this session passed, if any. */
+  milestone?: number;
 }
 
 /** How many due items the wrap-up lists. */
@@ -87,11 +90,33 @@ export function wrapUpSummary(input: {
     .sort((a, b) => overdueRatio(b, input.now) - overdueRatio(a, input.now))
     .slice(0, FAVOUR_NEXT_LIMIT);
 
+  const milestone = sessionMilestone(input.entries, input.allEntries);
+
   return {
+    ...(milestone === undefined ? {} : { milestone }),
     minutesPlayed: Math.round(seconds / 60),
     tempoGains,
     suggestions,
     readyToMarkKnown,
     favourNext,
   };
+}
+
+/**
+ * PRG-7: the milestone a session passed, from the practice total before it
+ * (other sessions' entries logged up to its last one) and after it. Worked out
+ * the same way whenever the wrap-up is opened, so each milestone shows once.
+ */
+function sessionMilestone(
+  entries: readonly SessionEntry[],
+  allEntries: readonly SessionEntry[],
+): number | undefined {
+  const sessionId = entries[0]?.sessionId;
+  const logged = entries.filter((e) => e.outcome !== undefined);
+  if (sessionId === undefined || logged.length === 0) return undefined;
+  const last = logged.reduce((max, e) => (e.updatedAt > max ? e.updatedAt : max), '');
+  const before = practiceSeconds(
+    allEntries.filter((e) => e.sessionId !== sessionId && e.updatedAt <= last),
+  );
+  return milestoneCrossed(before, before + practiceSeconds(entries));
 }

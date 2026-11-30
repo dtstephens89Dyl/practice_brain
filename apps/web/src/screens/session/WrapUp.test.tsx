@@ -2,8 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedSession } from '../../test/session';
-import { renderWithServices } from '../../test/services';
+import { TEST_NOW, renderWithServices, testServices } from '../../test/services';
 import { SessionScreen } from './SessionScreen';
+import { WrapUp } from './WrapUp';
 
 const press = (key: string) => fireEvent.keyDown(window, { key });
 const phase = () => document.querySelector('.session')?.getAttribute('data-phase');
@@ -103,5 +104,36 @@ describe('Wrap-up', () => {
     expect(session?.endedAt).toBeDefined();
     const entries = await sessions.listEntries(seeded.sessionId);
     expect(entries.map((e) => e.outcome)).toEqual(['done', undefined, undefined]);
+  });
+
+  it('wrap-up shows the milestone line', async () => {
+    const services = testServices();
+    const { sessions } = services.repositories;
+    const log = async (seconds: number) => {
+      const session = await sessions.create({
+        mode: 'practice',
+        lengthMinutes: 60,
+        seed: 1,
+        status: 'completed',
+        startedAt: TEST_NOW.toISOString(),
+      });
+      const [e] = await sessions.createEntries([
+        { sessionId: session.id, itemId: 'dorian', position: 0, plannedSeconds: 300 },
+      ]);
+      if (e !== undefined)
+        await sessions.updateEntry(e.id, { outcome: 'done', actualSeconds: seconds });
+      return session;
+    };
+    await log(10 * 3600 - 120); // 9 h 58 min before
+    const crossing = await log(300);
+    const later = await log(300);
+    const saved = () => Promise.resolve();
+    const { unmount } = renderWithServices(<WrapUp session={crossing} saved={saved} />, services);
+    expect(await screen.findByText('10 hours practised.')).toHaveClass('pencil-note');
+    unmount();
+    // The next session has nothing to say about it.
+    renderWithServices(<WrapUp session={later} saved={saved} />, services);
+    await screen.findByText('Session done');
+    expect(screen.queryByText(/hours practised/)).not.toBeInTheDocument();
   });
 });
