@@ -74,6 +74,12 @@
   font: 600 64px/1.05 var(--font-names);
 }
 
+.session__focus {
+  margin: 0;
+  font: 500 28px/1.25 var(--font-interface);
+  color: var(--ink);
+}
+
 .session__key {
   margin: 0;
   font: 500 28px/1.2 var(--font-numbers);

@@ -18,6 +18,7 @@ describe('core public API', () => {
       'BACKUP_VERSION',
       'DEFAULT_SLOT_MINUTES',
       'FAVOUR_NEXT_LIMIT',
+      'FOCUS_MAX_LENGTH',
       'GENRES',
       'ITEM_MESSAGES',
       'ITEM_STATUSES',

@@ -173,6 +173,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
       currentKey: undefined,
       tonality: undefined,
       genre: undefined,
+      focus: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,

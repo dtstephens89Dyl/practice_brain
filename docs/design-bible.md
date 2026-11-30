@@ -69,6 +69,7 @@ Type scale for the session screen, at a 1440 × 900 laptop display:
 | --- | --- | --- |
 | Timer | 128 / 1.0 | Plex Mono Medium |
 | Item name | 64 / 1.05 | Fraunces SemiBold |
+| Focus line (under the item name, only when set) | 28 / 1.25 | Plex Sans Medium |
 | Tempo readout | 56 / 1.0 | Plex Mono Medium |
 | Pencil note | 36 / 1.1 | Caveat SemiBold |
 | Up next | 28 / 1.2 | Fraunces SemiBold |

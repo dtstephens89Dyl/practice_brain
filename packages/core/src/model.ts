@@ -65,6 +65,8 @@ export interface Item extends RecordMeta {
   genre?: string;
   /** Technique tags, e.g. ["alt picking"]. */
   tags: string[];
+  /** One specific target for the item, at most 80 characters (SES-9). */
+  focus?: string;
   /** Latest pencil note, at most 60 characters. */
   lastNote?: string;
   score?: ScoreRef;
@@ -111,6 +113,8 @@ export interface SessionEntry extends RecordMeta {
   tempoEnd?: number;
   /** Pencil note written during this entry. */
   note?: string;
+  /** The item's focus when this entry was played (SES-9). */
+  focus?: string;
 }
 
 /** Fields the repository owns: callers never set these directly. */
