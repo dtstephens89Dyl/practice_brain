@@ -55,17 +55,18 @@ describe('wrap-up', () => {
     expect(summary.suggestions).toEqual(['Blues lick: Clean at 90. Try 94 next time.']);
   });
 
-  it('lists stale items to favour next time, most stale first', () => {
+  it('lists due items to favour next time, most overdue first', () => {
     const entries = [entry('Played', { outcome: 'done', actualSeconds: 300 })];
     const items = [
       item('Played'),
-      item('Fresh', { lastPlayedAt: '2026-11-25T10:00:00Z' }),
+      // Learning items start at a 2-day interval: Fresh isn't due yet.
+      item('Fresh', { lastPlayedAt: '2026-11-29T10:00:00Z' }),
       item('Old', { lastPlayedAt: '2026-11-10T10:00:00Z' }),
       item('Never', { lastPlayedAt: undefined }),
       item('Gone', { lastPlayedAt: undefined, deletedAt: stamp(1) }),
     ];
     const summary = wrapUpSummary({ entries, allEntries: entries, items, now: NOW });
-    expect(summary.favourNext.map((i) => i.name)).toEqual(['Never', 'Old']);
+    expect(summary.favourNext.map((i) => i.name)).toEqual(['Old', 'Never']);
   });
 
   it('suggests marking Known after 3 sessions at goal', () => {

@@ -23,7 +23,8 @@ function pickShares(items: ReturnType<typeof storedItem>[], runs: number, extra 
   return (id: string) => (counts.get(id) ?? 0) / runs;
 }
 
-describe('generator: weighted random with staleness rotation', () => {
+// Due items come first (GEN-8, test/review.test.ts); these cover the weighted draw.
+describe('generator: weighted random draw', () => {
   it('same seed gives the same session', () => {
     const items = library(10, 10, { lastPlayedAt: '2026-11-25T09:00:00.000Z' });
     const input = { items, mode: 'practice' as const, lengthMinutes: 30 as const, now, seed: 99 };
@@ -42,42 +43,12 @@ describe('generator: weighted random with staleness rotation', () => {
     }
   });
 
-  it('stale items are picked before fresh ones', () => {
-    const fresh = Array.from({ length: 10 }, () => storedItem({ status: 'known', daysAgo: 1 }));
-    const stale = [storedItem({ status: 'known', daysAgo: 14 }), storedItem({ status: 'known', daysAgo: 20 })];
-    for (let seed = 0; seed < 100; seed++) {
-      const r = generateSession({ items: [...fresh, ...stale], mode: 'just-play', lengthMinutes: 15, now, seed });
-      expect(ids(r)).toEqual(expect.arrayContaining(stale.map((i) => i.id)));
-    }
-  });
-
-  it('most stale item is picked first when stale items exceed slots', () => {
-    const items = [15, 40, 22, 18, 31].map((daysAgo) => storedItem({ status: 'known', daysAgo, name: `${daysAgo}` }));
-    for (let seed = 0; seed < 50; seed++) {
-      const r = generateSession({ items, mode: 'just-play', lengthMinutes: 15, now, seed });
-      const names = ids(r).map((id) => items.find((i) => i.id === id)?.name);
-      expect([...names].sort()).toEqual(['22', '31', '40']);
-    }
-  });
-
   it('never-played items count as 30 days', () => {
     const never = storedItem({ status: 'known' });
     expect(itemWeight(never, now)).toBe(31);
     expect(itemWeight(storedItem({ daysAgo: 30 }), now)).toBe(31);
     expect(itemWeight(storedItem({ daysAgo: 90 }), now)).toBe(31);
     expect(itemWeight(storedItem({ daysAgo: 3 }), now)).toBe(4);
-    // As stale as 30 days: ahead of a 20-day item, behind a 40-day item.
-    const twenty = storedItem({ status: 'known', daysAgo: 20 });
-    const forty = storedItem({ status: 'known', daysAgo: 40 });
-    const r = generateSession({
-      items: [twenty, never, forty],
-      mode: 'just-play',
-      lengthMinutes: 15,
-      slotMinutes: 7,
-      now,
-      seed: 5,
-    });
-    expect([...ids(r)].sort()).toEqual([forty.id, never.id].sort());
   });
 
   it('struggled items are weighted 1.5 times', () => {
@@ -91,7 +62,10 @@ describe('generator: weighted random with staleness rotation', () => {
 
   it('older items are picked more often over 10,000 seeded runs', () => {
     // Weights 1, 5 and 10 out of 16.
-    const items = [0, 4, 9].map((daysAgo) => storedItem({ status: 'known', daysAgo }));
+    // None is due yet, so all three go to the weighted draw.
+    const items = [0, 4, 9].map((daysAgo) =>
+      storedItem({ status: 'known', daysAgo, intervalDays: 30 }),
+    );
     const share = pickShares(items, 10_000);
     const expected = [1 / 16, 5 / 16, 10 / 16];
     items.forEach((item, i) => {

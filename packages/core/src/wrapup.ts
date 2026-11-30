@@ -1,7 +1,7 @@
 import { nailedSuggestion } from './logging';
 import type { Item, SessionEntry, UUID } from './model';
 import { isReadyToMarkKnown } from './progress';
-import { isStale, stalenessDays } from './staleness';
+import { isDue, overdueRatio } from './review';
 
 export interface TempoGain {
   itemId: UUID;
@@ -21,11 +21,11 @@ export interface WrapUpSummary {
   suggestions: string[];
   /** Learning items from this session that are ready to mark Known. */
   readyToMarkKnown: Item[];
-  /** Stale items (not in this session) the next session will favour, most stale first. */
+  /** Due items (not in this session) the next session will favour, most overdue first (GEN-8). */
   favourNext: Item[];
 }
 
-/** How many stale items the wrap-up lists. */
+/** How many due items the wrap-up lists. */
 export const FAVOUR_NEXT_LIMIT = 5;
 
 /** "A Dorian 108 → 112 ▲4" (▼ when the tempo came down). */
@@ -83,8 +83,8 @@ export function wrapUpSummary(input: {
 
   const inSession = new Set(input.entries.map((e) => e.itemId));
   const favourNext = input.items
-    .filter((i) => i.deletedAt === undefined && !inSession.has(i.id) && isStale(i, input.now))
-    .sort((a, b) => stalenessDays(b, input.now) - stalenessDays(a, input.now))
+    .filter((i) => i.deletedAt === undefined && !inSession.has(i.id) && isDue(i, input.now))
+    .sort((a, b) => overdueRatio(b, input.now) - overdueRatio(a, input.now))
     .slice(0, FAVOUR_NEXT_LIMIT);
 
   return {

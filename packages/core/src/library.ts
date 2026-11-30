@@ -2,16 +2,16 @@
  * Browsing the library: filter, search and sort (LIB-5).
  */
 import type { Item } from './model';
-import { isStale, stalenessDays } from './staleness';
+import { isDue, overdueRatio } from './review';
 
-export type LibraryFilter = 'all' | 'known' | 'learning' | 'stale';
-export type LibrarySort = 'stale' | 'name';
+export type LibraryFilter = 'all' | 'known' | 'learning' | 'due';
+export type LibrarySort = 'due' | 'name';
 
 export interface BrowseOptions {
   filter?: LibraryFilter;
   /** Matches the name or any tag, ignoring case. */
   query?: string;
-  /** Default: most stale first. */
+  /** Default: most overdue first (GEN-8). */
   sort?: LibrarySort;
 }
 
@@ -20,7 +20,7 @@ export function browseLibrary(
   options: BrowseOptions,
   now: Date,
 ): Item[] {
-  const { filter = 'all', query = '', sort = 'stale' } = options;
+  const { filter = 'all', query = '', sort = 'due' } = options;
   const q = query.trim().toLowerCase();
   const byName = (a: Item, b: Item) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
@@ -29,7 +29,7 @@ export function browseLibrary(
     .filter((i) => i.deletedAt === undefined)
     .filter((i) => {
       if (filter === 'known' || filter === 'learning') return i.status === filter;
-      if (filter === 'stale') return isStale(i, now);
+      if (filter === 'due') return isDue(i, now);
       return true;
     })
     .filter(
@@ -41,6 +41,6 @@ export function browseLibrary(
     .sort((a, b) =>
       sort === 'name'
         ? byName(a, b)
-        : stalenessDays(b, now) - stalenessDays(a, now) || byName(a, b),
+        : overdueRatio(b, now) - overdueRatio(a, now) || byName(a, b),
     );
 }

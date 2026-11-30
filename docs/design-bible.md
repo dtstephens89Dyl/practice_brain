@@ -44,7 +44,7 @@ There are two themes built from one set of tokens: Light (the Paper tokens) and 
 | `--pencil` | #2457C5 | #8FB0FF | 6.2 / 7.4 | Notes, links, focus ring, the selected state |
 | `--known` | #2E7A58 | #5FCF9A | 5.0 / 8.2 | Known status, tempo gains |
 | `--learning` | #9A5B00 | #FFB020 | 5.2 / 8.7 | Learning status, the timer at time-up |
-| `--alert` | #B3361B | #FF7A5C | 5.9 / 6.2 | Struggled, overdue (stale) items, errors |
+| `--alert` | #B3361B | #FF7A5C | 5.9 / 6.2 | Struggled, due (overdue) items, errors |
 
 Rules:
 
@@ -119,7 +119,7 @@ The core set, enough to build the session, library and wrap-up screens.
 | Up next | Fraunces 28 px name with chip, on a ruled strip under the sheet | Next item, last item ("Last one") | Journal |
 | Toggle chips | Pill chips in a wrapping row (item editor Keys and Technique tags), 44 px tall. Off: `--ink-soft` on `--rule` outline. On: solid `--ink`. A value that isn't valid is struck through in `--alert` | Off, on, invalid | Journal |
 | Mode selector | Three large segmented keys: Just Play, Practice, Challenge, each with its Known/Learning split shown as a bar | Selected uses `--pencil` border | Hardware Panel |
-| Library row | One ruled line per item: name, chip, key progress (5/12), tempo / goal, days since played | Default, stale ("14 days" in `--alert`), selected | Journal + Coach |
+| Library row | One ruled line per item: name, chip, key progress (5/12), tempo / goal, days since played | Default, due ("14 days" in `--alert`), selected | Journal + Coach |
 
 ## KPIs and data display
 
@@ -130,12 +130,12 @@ Each KPI has one home screen, so the session screen stays a notebook. These come
 | Time left on item | Session | Timer, 128 px |
 | Tempo now / goal | Session | Readout + sparkline + −/+ nudge |
 | Key progress (5 of 12) | Session (context slot) | KPI tile, mono, 22 px |
-| Days since last played | Session (context slot), Library | "Last played 6 days ago" on the sheet; "14 days" in `--alert` when stale |
+| Days since last played | Session (context slot), Library | "Last played 6 days ago" on the sheet; "14 days" in `--alert` when due |
 | Minutes played today | Wrap-up | KPI tile |
 | Tempo gains this session | Wrap-up | One line per item: "A Dorian 108 → 112 ▲4" |
 | Learning → Known moves | Wrap-up, Home | KPI tile and a prompt: "Ready to mark Known?" once tempo has stayed at goal for 3 sessions |
 | Sessions this week | Home | 7 small ruled boxes, ticked in pencil. A quiet record, not a streak counter. |
-| Library balance | Home | Count of Known vs Learning, and how many are stale |
+| Library balance | Home | Count of Known vs Learning, and how many are due ("3 due" opens the Due filter) |
 
 Rules for numbers:
 
@@ -158,7 +158,7 @@ A session moves through eight states. Each one has exactly one primary action, a
 | Up next | Sheet slides left (250 ms); next item comes in from the right; the key pill shows the new key | Start item | Ready |
 | Break | 45 and 60 minute sessions only, once, after the middle item: "Break. Shake out your hands." with a 2:00 countdown in the timer zone and Up next below | Skip break (Space, Page Down) | Ready |
 | Paused | Page dims to 40%; "paused" written in pencil over the timer | Resume (Space) | Playing |
-| Wrap-up | Sheet becomes a summary: minutes, tempo gains, items ready to mark Known, stale items it will favour next time | Save and finish | Home |
+| Wrap-up | Sheet becomes a summary: minutes, tempo gains, items ready to mark Known, items due next ("Due next") | Save and finish | Home |
 
 Edge cases:
 

@@ -16,7 +16,7 @@ import { Reflection } from './Reflection';
 
 /**
  * The wrap-up sheet: minutes played, tempo gains, items ready to mark Known
- * and stale items the next session will favour. Waits for `saved` so the
+ * and due items the next session will favour. Waits for `saved` so the
  * last logged entry is counted.
  */
 export function WrapUp({ session, saved }: { session: Session; saved: () => Promise<void> }) {
@@ -101,11 +101,11 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
       )}
 
       {summary.favourNext.length > 0 && (
-        <section aria-labelledby="stale-heading">
-          <h2 id="stale-heading" className="label">
-            Next time favours
+        <section aria-labelledby="due-heading">
+          <h2 id="due-heading" className="label">
+            Due next
           </h2>
-          <p className="wrapup__stale">{summary.favourNext.map((i) => i.name).join(' · ')}</p>
+          <p className="wrapup__due">{summary.favourNext.map((i) => i.name).join(' · ')}</p>
         </section>
       )}
 

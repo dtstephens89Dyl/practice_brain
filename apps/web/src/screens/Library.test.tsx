@@ -277,12 +277,13 @@ describe('Library: browse', () => {
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.library__name')?.textContent);
 
-  it('stale items show days in the alert colour', async () => {
+  it('due items show days in the alert colour, most overdue first', async () => {
     await seeded();
+    // Learning items start at 2 days, Known at 7 (GEN-8): only A Dorian is due.
     expect(await screen.findByText('14 days')).toHaveClass('alert');
     expect(screen.getByText('3 days')).not.toHaveClass('alert');
     expect(screen.getByText('1 day')).not.toHaveClass('alert');
-    expect(rowNames()).toEqual(['A Dorian', 'Spider exercise', 'Blues lick']);
+    expect(rowNames()).toEqual(['A Dorian', 'Blues lick', 'Spider exercise']);
   });
 
   it('filtering by Learning hides Known items', async () => {
@@ -290,7 +291,7 @@ describe('Library: browse', () => {
     await seeded();
     await user.click(await screen.findByRole('button', { name: 'Learning', pressed: false }));
     expect(rowNames()).toEqual(['A Dorian', 'Blues lick']);
-    await user.click(screen.getByRole('button', { name: 'Stale' }));
+    await user.click(screen.getByRole('button', { name: 'Due' }));
     expect(rowNames()).toEqual(['A Dorian']);
   });
 

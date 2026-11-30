@@ -1,5 +1,5 @@
 import type { Item, Session, SessionEntry, UUID } from './model';
-import { isStale } from './staleness';
+import { isDue } from './review';
 
 /** Midnight local time on the Monday of `now`'s ISO week. */
 export function weekStart(now: Date): Date {
@@ -195,18 +195,19 @@ export const READY_PROMPT = 'Ready to mark Known? 3 sessions at goal.';
 export interface LibraryBalance {
   known: number;
   learning: number;
-  stale: number;
+  /** Items due now or overdue (GEN-8). */
+  due: number;
 }
 
-/** Counts of Known, Learning and stale items in the library (deleted items left out). */
+/** Counts of Known, Learning and due items in the library (deleted items left out). */
 export function libraryBalance(
-  items: readonly Pick<Item, 'status' | 'lastPlayedAt' | 'deletedAt'>[],
+  items: readonly Pick<Item, 'status' | 'lastPlayedAt' | 'deletedAt' | 'intervalDays' | 'dueAt'>[],
   now: Date,
 ): LibraryBalance {
   const live = items.filter((i) => i.deletedAt === undefined);
   return {
     known: live.filter((i) => i.status === 'known').length,
     learning: live.filter((i) => i.status === 'learning').length,
-    stale: live.filter((i) => isStale(i, now)).length,
+    due: live.filter((i) => isDue(i, now)).length,
   };
 }
