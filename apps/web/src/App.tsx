@@ -5,16 +5,18 @@ import { createAppRepositories } from './data';
 import type { LibraryFilter } from '@practice-brain/core';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
+import { Progress } from './screens/Progress';
 import { SessionScreen } from './screens/session/SessionScreen';
 import { Setup } from './screens/Setup';
 import { ThemeProvider } from './theme/ThemeProvider';
 
-type Screen = 'home' | 'practice' | 'library';
+type Screen = 'home' | 'practice' | 'library' | 'progress';
 
 const SCREENS: { id: Screen; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'practice', label: 'Practice' },
   { id: 'library', label: 'Library' },
+  { id: 'progress', label: 'Progress' },
 ];
 
 export function App({ services }: { services?: AppServices }) {
@@ -89,6 +91,7 @@ export function App({ services }: { services?: AppServices }) {
             />
           ))}
         {screen === 'library' && <Library initialFilter={libraryFilter} />}
+        {screen === 'progress' && <Progress />}
       </AppProvider>
     </ThemeProvider>
   );
