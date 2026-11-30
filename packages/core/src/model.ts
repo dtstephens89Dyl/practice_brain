@@ -91,6 +91,8 @@ export interface Session extends RecordMeta {
   status: SessionStatus;
   startedAt: ISODate;
   endedAt?: ISODate;
+  /** The two-line wrap-up (SES-10): each answer at most 80 characters. */
+  reflection?: { better?: string; next?: string };
 }
 
 export type Outcome = 'nailed' | 'done' | 'struggled' | 'skipped';

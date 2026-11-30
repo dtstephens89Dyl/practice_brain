@@ -100,6 +100,7 @@ interface Session {
   status: SessionStatus;
   startedAt: ISODate;
   endedAt?: ISODate;
+  reflection?: { better?: string; next?: string }; // two-line wrap-up (SES-10), each ≤ 80 chars
   createdAt: ISODate;
   updatedAt: ISODate;
   deletedAt?: ISODate;
