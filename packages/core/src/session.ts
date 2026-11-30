@@ -88,6 +88,28 @@ export function remainingMs(timer: ItemTimer, at: number): number {
   return timer.plannedMs - elapsedMs(timer, at);
 }
 
+/** Seconds of time-up that pass before the timer starts counting overtime. */
+export const OVERTIME_AFTER_MS = 60_000;
+
+export type TimerMode = 'countdown' | 'time-up' | 'overtime';
+
+/**
+ * What the timer shows at `at`: the countdown, then 0:00 at time-up, then
+ * (after 60 s of time-up) the overtime counting up.
+ */
+export function timerReading(timer: ItemTimer, at: number): { mode: TimerMode; ms: number } {
+  const left = remainingMs(timer, at);
+  if (left > 0) return { mode: 'countdown', ms: left };
+  const over = -left;
+  if (over >= OVERTIME_AFTER_MS) return { mode: 'overtime', ms: over };
+  return { mode: 'time-up', ms: 0 };
+}
+
+/** Whole seconds played on the item, overtime included (saved as actualSeconds). */
+export function actualSeconds(timer: ItemTimer, at: number): number {
+  return Math.round(elapsedMs(timer, at) / 1000);
+}
+
 function stop(timer: ItemTimer, at: number): ItemTimer {
   if (timer.runningSince === undefined) return timer;
   return { ...timer, elapsedMs: elapsedMs(timer, at), runningSince: undefined };

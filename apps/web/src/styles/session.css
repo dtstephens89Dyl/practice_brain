@@ -129,8 +129,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-.timer--up {
+.timer--time-up {
   color: var(--learning);
+  animation: time-up-pulse 600ms ease-out 1;
+}
+
+.timer--overtime {
+  color: var(--ink-soft);
+}
+
+@keyframes time-up-pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* Log keys rise to full contrast at time up. */
+.session--time-up .action--log {
+  opacity: 1;
 }
 
 .paused-mark {

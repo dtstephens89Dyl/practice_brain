@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { initialSessionState, remainingMs, sessionReducer, type SessionEvent, type SessionState } from '../src/index';
+import {
+  actualSeconds,
+  initialSessionState,
+  remainingMs,
+  sessionReducer,
+  timerReading,
+  type SessionEvent,
+  type SessionState,
+} from '../src/index';
 
 const T0 = Date.parse('2026-11-30T09:00:00.000Z');
 const s = (sec: number) => T0 + sec * 1000;
@@ -73,5 +81,33 @@ describe('session reducer', () => {
   it('ending early goes to wrap-up', () => {
     const playing = run(initialSessionState([300, 300]), { type: 'start', at: s(0) });
     expect(sessionReducer(playing, { type: 'end', at: s(5) }).phase).toBe('wrap-up');
+  });
+});
+
+describe('item timer', () => {
+  it('remaining time is computed from start time and pauses', () => {
+    const state = run(
+      initialSessionState([300]),
+      { type: 'start', at: s(0) },
+      { type: 'pause', at: s(30) },
+      { type: 'resume', at: s(90) },
+      { type: 'pause', at: s(120) },
+      { type: 'resume', at: s(1000) },
+    );
+    // 30 s + 30 s run; the 60 s and 880 s pauses don't count.
+    expect(remainingMs(state.timer, s(1000))).toBe(240_000);
+    expect(remainingMs(state.timer, s(1010))).toBe(230_000);
+    expect(timerReading(state.timer, s(1010))).toEqual({ mode: 'countdown', ms: 230_000 });
+  });
+
+  it('overtime starts counting after 60 seconds of time-up', () => {
+    const playing = run(initialSessionState([300]), { type: 'start', at: s(0) });
+    expect(timerReading(playing.timer, s(300))).toEqual({ mode: 'time-up', ms: 0 });
+    expect(timerReading(playing.timer, s(359))).toEqual({ mode: 'time-up', ms: 0 });
+    expect(timerReading(playing.timer, s(360))).toEqual({ mode: 'overtime', ms: 60_000 });
+    expect(timerReading(playing.timer, s(372))).toEqual({ mode: 'overtime', ms: 72_000 });
+
+    const logged = run(playing, { type: 'tick', at: s(300) }, { type: 'log', outcome: 'done', at: s(372) });
+    expect(actualSeconds(logged.timer, s(999))).toBe(372);
   });
 });
