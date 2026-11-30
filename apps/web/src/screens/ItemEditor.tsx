@@ -4,7 +4,9 @@ import {
   SCALES,
   SCALE_KEYS,
   SCORE_FILE_ACCEPT,
+  cleanTags,
   formatKey,
+  genreChoices,
   hasErrors,
   isScaleId,
   isScaleKey,
@@ -13,12 +15,15 @@ import {
   positionLabel,
   readKey,
   sortKeys,
+  tagChoices,
   validateItem,
+  type Item,
   type ItemErrors,
   type ItemStatus,
   type ItemType,
   type NewItem,
   type PositionSystem,
+  type Tonality,
   type ScaleId,
   type ScoreFormat,
   type ScoreRef,
@@ -29,7 +34,7 @@ import { ChipPicker } from '../components/ChipPicker';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
 import { generatedSource } from '../notation/generatedSource';
-import { TYPE_LABELS } from './labels';
+import { TONALITY_LABELS, TYPE_LABELS } from './labels';
 
 /** A score file chosen in the editor, not yet stored. */
 export interface ScoreUpload {
@@ -53,9 +58,13 @@ interface FormValues {
   /** Stored spellings (ASCII); names that are not keys are kept as typed. */
   keys: string[];
   currentKey: string;
+  /** Songs only; '' until chosen. */
+  tonality: Tonality | '';
+  genre: string;
   tempo: string;
   targetTempo: string;
-  tags: string;
+  /** Stored form: lowercase, trimmed. */
+  tags: string[];
   /** alphaTex typed on the Score tab. */
   scoreTex: string;
   /** A generated scale (scale items only); '' when none. */
@@ -71,9 +80,11 @@ const EMPTY: FormValues = {
   status: 'learning',
   keys: [],
   currentKey: '',
+  tonality: '',
+  genre: '',
   tempo: '',
   targetTempo: '',
-  tags: '',
+  tags: [],
   scoreTex: '',
   scale: '',
   scaleKey: 'A',
@@ -94,9 +105,11 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     status: item.status ?? 'learning',
     keys: sortKeys(cleanKeys(item.keys ?? [])),
     currentKey: item.currentKey === undefined ? '' : readKey(item.currentKey),
+    tonality: item.tonality ?? '',
+    genre: item.genre ?? '',
     tempo: item.tempo?.toString() ?? '',
     targetTempo: item.targetTempo?.toString() ?? '',
-    tags: (item.tags ?? []).join(', '),
+    tags: cleanTags(item.tags ?? []),
     scoreTex: item.score?.kind === 'alphatex' ? item.score.source : '',
     ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
       ? {
@@ -107,8 +120,6 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
       : { scale: '' as const, scaleKey: defaultScaleKey(item), scalePosition: 'caged:1' }),
   };
 }
-
-const splitList = (s: string) => s.split(',');
 
 /** Known spellings in their stored form ("bb" → "Bb"), without repeats. */
 const cleanKeys = (keys: readonly string[]) =>
@@ -126,9 +137,11 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     status: v.status,
     keys: v.keys,
     currentKey: v.currentKey === '' ? undefined : v.currentKey,
+    tonality: v.type === 'song' && v.tonality !== '' ? v.tonality : undefined,
+    genre: v.genre,
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
-    tags: splitList(v.tags),
+    tags: v.tags,
     score: toScore(v, file),
   };
 }
@@ -202,10 +215,19 @@ interface ItemEditorProps {
   onCancel: () => void;
   /** Shown when editing: asks to remove the item. */
   onRemove?: () => void;
+  /** The library, for tags (and later genres) already in use. */
+  library?: readonly Item[];
 }
 
 /** Add or edit an item. Validation follows LIB-1; errors keep the form open. */
-export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemEditorProps) {
+export function ItemEditor({
+  title,
+  initial,
+  onSave,
+  onCancel,
+  onRemove,
+  library = [],
+}: ItemEditorProps) {
   const [values, setValues] = useState<FormValues>(() => toFormValues(initial));
   const [errors, setErrors] = useState<ItemErrors>({});
   const [saving, setSaving] = useState(false);
@@ -213,6 +235,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
   const [file, setFile] = useState<AttachedFile | undefined>(() => initialFile(initial));
   const [fileError, setFileError] = useState<string>();
   const [tracks, setTracks] = useState<string[]>([]);
+  const [newTag, setNewTag] = useState('');
   const id = useId();
 
   const onTracks = useCallback((names: string[]) => setTracks(names), []);
@@ -256,6 +279,21 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
       ...v,
       keys: v.keys.includes(key) ? v.keys.filter((k) => k !== key) : sortKeys([...v.keys, key]),
     }));
+  }
+
+  const tagOptions = cleanTags([...tagChoices(library), ...values.tags]);
+
+  function toggleTag(tag: string) {
+    setValues((v) => ({
+      ...v,
+      tags: v.tags.includes(tag) ? v.tags.filter((t) => t !== tag) : [...v.tags, tag],
+    }));
+  }
+
+  function addTag() {
+    const [tag] = cleanTags([newTag]);
+    if (tag !== undefined) setValues((v) => ({ ...v, tags: cleanTags([...v.tags, tag]) }));
+    setNewTag('');
   }
 
   async function submit(e: FormEvent) {
@@ -378,6 +416,31 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
               </p>
             )}
 
+            {values.type === 'song' && (
+              <fieldset
+                className="field"
+                aria-invalid={errors.tonality !== undefined}
+                aria-describedby={errors.tonality !== undefined ? `${id}-tonality-error` : undefined}
+              >
+                <legend>Major or minor</legend>
+                <div className="segmented">
+                  {(['major', 'minor'] as const).map((t) => (
+                    <label key={t}>
+                      <input
+                        type="radio"
+                        name={`${id}-tonality`}
+                        value={t}
+                        checked={values.tonality === t}
+                        onChange={() => set('tonality', t)}
+                      />
+                      {TONALITY_LABELS[t]}
+                    </label>
+                  ))}
+                </div>
+                {error('tonality')}
+              </fieldset>
+            )}
+
             <div className="editor__row">
               <div className="field">
                 <label htmlFor={`${id}-current-key`}>Current key</label>
@@ -427,14 +490,51 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
             </div>
 
             <div className="field">
-              <label htmlFor={`${id}-tags`}>Technique tags</label>
+              <label htmlFor={`${id}-genre`}>Genre</label>
               <input
-                id={`${id}-tags`}
-                value={values.tags}
-                onChange={(e) => set('tags', e.target.value)}
-                placeholder="alt picking, legato"
+                id={`${id}-genre`}
+                list={`${id}-genres`}
+                value={values.genre}
+                onChange={(e) => set('genre', e.target.value)}
+                placeholder="Blues"
+                autoComplete="off"
               />
+              <datalist id={`${id}-genres`} data-testid="genre-suggestions">
+                {genreChoices(library).map((g) => (
+                  <option key={g} value={g} />
+                ))}
+              </datalist>
             </div>
+
+            <ChipPicker
+              legend="Technique tags"
+              options={tagOptions.map((t) => ({ value: t, label: t }))}
+              selected={values.tags}
+              onToggle={toggleTag}
+            >
+              <span className="chip-picker__add">
+                <input
+                  aria-label="Add tag"
+                  placeholder="Add tag"
+                  value={newTag}
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addTag();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="key key--quiet"
+                  onClick={addTag}
+                  disabled={newTag.trim() === ''}
+                >
+                  Add
+                </button>
+              </span>
+            </ChipPicker>
           </>
         )}
         {tab === 'score' && file !== undefined && (

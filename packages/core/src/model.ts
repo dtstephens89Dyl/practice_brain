@@ -12,6 +12,8 @@ export type ISODate = string;
 
 export type ItemType = 'scale' | 'song' | 'lick' | 'exercise';
 export type ItemStatus = 'known' | 'learning';
+/** Major or minor key centre; songs only (LIB-7). */
+export type Tonality = 'major' | 'minor';
 
 export const ITEM_TYPES: readonly ItemType[] = ['scale', 'song', 'lick', 'exercise'];
 export const ITEM_STATUSES: readonly ItemStatus[] = ['known', 'learning'];
@@ -53,10 +55,14 @@ export interface Item extends RecordMeta {
   keys: string[];
   /** Key for the next session; one of `keys` when `keys` is non-empty. */
   currentKey?: string;
+  /** Songs only: major or minor. Required when a song is saved from the editor. */
+  tonality?: Tonality;
   /** Current working bpm, 20–400. */
   tempo?: number;
   /** Goal bpm; expected for Learning items. */
   targetTempo?: number;
+  /** One style, e.g. "Blues"; first letter capitalised (LIB-9). */
+  genre?: string;
   /** Technique tags, e.g. ["alt picking"]. */
   tags: string[];
   /** Latest pencil note, at most 60 characters. */
