@@ -884,3 +884,10 @@
 .progress__name {
   font-weight: 600;
 }
+
+/* PRG-9: a type card's time and from-memory lines. */
+.breakdown__time {
+  margin: 0;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
