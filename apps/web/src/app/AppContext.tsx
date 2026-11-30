@@ -5,6 +5,13 @@ import { createContext, useContext, type ReactNode } from 'react';
 export interface AppServices {
   repositories: Repositories;
   now: () => Date;
+  /** A fresh RNG seed for the session generator (core never picks its own). */
+  newSeed: () => number;
+}
+
+/** The real services: IndexedDB, the system clock and random seeds. */
+export function randomSeed(): number {
+  return Math.floor(Math.random() * 2 ** 32);
 }
 
 const AppContext = createContext<AppServices | null>(null);
