@@ -155,6 +155,71 @@ function RunningSession({
       void save({ tempoEnd: next }, loggedAt.current);
     }
   }
+  function startItem() {
+    dispatch({ type: 'start', at: at() });
+  }
+
+  function nextItemNow() {
+    setSuggestion(undefined);
+    dispatch({ type: 'next' });
+  }
+
+  function togglePause() {
+    if (state.phase === 'paused') dispatch({ type: 'resume', at: at() });
+    else dispatch({ type: 'pause', at: at() });
+  }
+
+  /** Keyboard and page-turner pedal (design bible, controls table). */
+  function onKey(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const target = e.target;
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable="true"]')
+    )
+      return;
+    const p = state.phase;
+    const loggable = p === 'playing' || p === 'time-up';
+    const logKey = LOG_KEYS.find((k) => k.shortcut === e.key);
+    let handled = true;
+    if (logKey !== undefined) {
+      if (loggable) log(logKey.outcome);
+    } else if (e.key === ' ') {
+      if (p === 'ready') startItem();
+      else if (p === 'up-next') nextItemNow();
+      else togglePause();
+    } else if (e.key === 'ArrowLeft') {
+      nudge(-1);
+    } else if (e.key === 'ArrowRight') {
+      nudge(1);
+    } else if (e.key === 'PageDown') {
+      // Pedal right: Done, then on to the next item.
+      if (loggable) {
+        log('done');
+        dispatch({ type: 'advance' });
+      } else if (p === 'logging') dispatch({ type: 'advance' });
+      else if (p === 'up-next') nextItemNow();
+      else if (p === 'ready') startItem();
+    } else if (e.key === 'PageUp') {
+      // Pedal left: pause (and resume).
+      togglePause();
+    } else {
+      handled = false;
+    }
+    if (handled) e.preventDefault();
+  }
+
+  // Keep the window listener pointed at this render's handler.
+  const keyHandler = useRef(onKey);
+  useEffect(() => {
+    keyHandler.current = onKey;
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
   const nextEntry = entries[state.index + 1];
   const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
   const readAt = running ? clock : at();
@@ -283,21 +348,14 @@ function RunningSession({
           <button
             type="button"
             className="key key--primary action"
-            onClick={() => dispatch({ type: 'start', at: at() })}
+            onClick={startItem}
             disabled={state.phase === 'paused'}
           >
             Start item
           </button>
         )}
         {phase === 'up-next' && (
-          <button
-            type="button"
-            className="key key--primary action"
-            onClick={() => {
-              setSuggestion(undefined);
-              dispatch({ type: 'next' });
-            }}
-          >
+          <button type="button" className="key key--primary action" onClick={nextItemNow}>
             Next item
           </button>
         )}
