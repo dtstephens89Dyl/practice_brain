@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../src/model';
+import { storedItem } from './fixtures';
+import { generateSession } from '../src/generator';
 import { barsLabel, makeSpot, nestSpots, orderBars, spotsOf, validBars } from '../src/spots';
 
 const song: Item = {
@@ -77,5 +79,23 @@ describe('problem spots', () => {
       'orphan',
     ]);
     expect(spotsOf(list, 'song').map((i) => i.id)).toEqual(['a-early', 'a-late']);
+  });
+
+  it('the generator treats spots as ordinary items in their status pool', () => {
+    const parent = storedItem({ status: 'known', daysAgo: 1 });
+    const spot = storedItem({
+      status: 'learning',
+      parentId: parent.id,
+      bars: { start: 9, end: 12 },
+    });
+    const r = generateSession({
+      items: [parent, spot],
+      mode: 'challenge',
+      lengthMinutes: 15,
+      now: new Date('2026-11-30T09:00:00.000Z'),
+      seed: 3,
+    });
+    expect(r.entries.map((e) => e.itemId)).toContain(spot.id);
+    expect(r.actual.learning).toBeGreaterThan(0);
   });
 });

@@ -14,6 +14,7 @@ export function ItemScore({
   controls,
   onBars,
   onBarCount,
+  bars,
 }: {
   score: ScoreRef;
   label: string;
@@ -22,6 +23,8 @@ export function ItemScore({
   controls?: ReactNode;
   onBars?: ComponentProps<typeof LazyScoreView>['onBars'];
   onBarCount?: (count: number) => void;
+  /** NOT-7: show and loop only a spot's bars. */
+  bars?: ComponentProps<typeof LazyScoreView>['bars'];
 }) {
   const { repositories } = useServices();
   const fileId = score.kind === 'file' ? score.fileId : undefined;
@@ -64,6 +67,7 @@ export function ItemScore({
       controls={controls}
       onBars={onBars}
       onBarCount={onBarCount}
+      bars={bars}
     />
   );
 }
