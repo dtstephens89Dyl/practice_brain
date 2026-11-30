@@ -16,6 +16,7 @@ import {
   atGoal,
   firstUnloggedIndex,
   tempoHistory,
+  cleanTempo,
   initialSessionState,
   nailedSuggestion,
   nudgeTempo,
@@ -191,6 +192,7 @@ function RunningSession({
   const tempo = tempos.has(state.index) ? tempos.get(state.index) : plannedTempo;
   /** The item was marked Tension the last time it was played (GEN-6). */
   const tense = item !== undefined && hadTension(history, item.id, session.id);
+  const clean = item === undefined ? undefined : cleanTempo(history, item.id);
   /** GEN-6: one break after the middle item of a 45- or 60-minute session. */
   const onBreak =
     state.phase === 'up-next' &&
@@ -679,6 +681,7 @@ function RunningSession({
                   </span>
                 )}
               </span>
+              {clean !== undefined && <span className="tempo__clean">Clean {clean}</span>}
               {item !== undefined && (
                 <Sparkline points={tempoHistory(history, item.id)} today={new Date(readAt)} />
               )}

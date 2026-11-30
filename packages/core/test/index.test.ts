@@ -79,6 +79,7 @@ describe('core public API', () => {
       'cleanGenre',
       'cleanList',
       'cleanTags',
+      'cleanTempo',
       'compact',
       'createMemoryRepositories',
       'createRng',

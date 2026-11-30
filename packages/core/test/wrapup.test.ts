@@ -72,11 +72,11 @@ describe('wrap-up', () => {
   it('suggests marking Known after 3 sessions at goal', () => {
     const dorian = item('A Dorian', { targetTempo: 120 });
     const history = [
-      entry('A Dorian', { sessionId: 's1', outcome: 'done', tempoEnd: 120 }),
+      entry('A Dorian', { sessionId: 's1', outcome: 'nailed', tempoEnd: 120 }),
       entry('A Dorian', { sessionId: 's2', outcome: 'nailed', tempoEnd: 124 }),
       entry('A Dorian', { sessionId: 's3', outcome: 'skipped', tempoEnd: 100 }),
     ];
-    const today = entry('A Dorian', { outcome: 'done', tempoEnd: 120, actualSeconds: 300 });
+    const today = entry('A Dorian', { outcome: 'nailed', tempoEnd: 120, actualSeconds: 300 });
     expect(isReadyToMarkKnown(dorian, history)).toBe(false);
     const summary = wrapUpSummary({
       entries: [today],

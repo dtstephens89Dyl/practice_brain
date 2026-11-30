@@ -18,7 +18,7 @@ describe('Wrap-up', () => {
     const seeded = await seedSession(['Warm-up', 'Spider']);
     const { sessions, items } = seeded.services.repositories;
     const spiderId = seeded.itemIds[1] ?? '';
-    // Two earlier sessions already at the 120 goal.
+    // Two earlier sessions already Nailed at the 120 goal.
     for (const seed of [7, 8]) {
       const earlier = await sessions.create({
         mode: 'practice',
@@ -30,7 +30,7 @@ describe('Wrap-up', () => {
       const [e] = await sessions.createEntries([
         { sessionId: earlier.id, itemId: spiderId, position: 0, plannedSeconds: 300 },
       ]);
-      if (e !== undefined) await sessions.updateEntry(e.id, { outcome: 'done', tempoEnd: 120 });
+      if (e !== undefined) await sessions.updateEntry(e.id, { outcome: 'nailed', tempoEnd: 120 });
     }
     renderWithServices(
       <SessionScreen sessionId={seeded.sessionId} onExit={() => {}} />,
@@ -41,9 +41,9 @@ describe('Wrap-up', () => {
     press(' '); // Warm-up: start, Done, on
     press('PageDown');
     press('PageDown');
-    press(' '); // Spider: start, up to 120, Done
+    press(' '); // Spider: start, up to 120, Nailed it
     for (let i = 0; i < 5; i += 1) press('ArrowRight');
-    press('2');
+    press('1');
     press('PageDown');
     expect(phase()).toBe('wrap-up');
 

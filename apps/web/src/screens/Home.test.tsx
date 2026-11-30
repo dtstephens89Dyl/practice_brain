@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createMemoryRepositories } from '@practice-brain/core';
 import { describe, expect, it, vi } from 'vitest';
 import { TEST_NOW, renderWithServices, testServices } from '../test/services';
 import { Home } from './Home';
@@ -97,7 +98,15 @@ describe('Home', () => {
   });
 
   it('gain tile shows the triangle and sign', async () => {
-    const services = testServices();
+    // PRG-5: the gain is clean tempo now minus clean tempo 30 days ago, so the
+    // first Nailed rep is logged 40 days back.
+    let t = TEST_NOW.getTime() - 40 * 86_400_000;
+    const services = testServices({
+      repositories: createMemoryRepositories({
+        now: () => new Date((t += 1000)),
+        newId: () => crypto.randomUUID(),
+      }),
+    });
     const { items, sessions } = services.repositories;
     const item = await items.create({
       name: 'A Dorian',
@@ -108,19 +117,21 @@ describe('Home', () => {
       tempo: 100,
       targetTempo: 132,
     });
-    const session = await sessions.create({
-      mode: 'practice',
-      lengthMinutes: 15,
-      seed: 1,
-      status: 'completed',
-      startedAt: TEST_NOW.toISOString(),
-    });
-    const [entry] = await sessions.createEntries([
-      { sessionId: session.id, itemId: item.id, position: 0, plannedSeconds: 300 },
-    ]);
-    if (entry !== undefined)
-      await sessions.updateEntry(entry.id, { outcome: 'done', tempoStart: 100, tempoEnd: 108 });
-    // The tile reads back 30 days from now, so look from just after the writes.
+    for (const tempoEnd of [100, 108]) {
+      const session = await sessions.create({
+        mode: 'practice',
+        lengthMinutes: 15,
+        seed: tempoEnd,
+        status: 'completed',
+        startedAt: new Date(t).toISOString(),
+      });
+      const [entry] = await sessions.createEntries([
+        { sessionId: session.id, itemId: item.id, position: 0, plannedSeconds: 300 },
+      ]);
+      if (entry !== undefined)
+        await sessions.updateEntry(entry.id, { outcome: 'nailed', tempoStart: 100, tempoEnd });
+      t = TEST_NOW.getTime();
+    }
     renderWithServices(<Home />, { ...services, now: () => new Date(TEST_NOW.getTime() + 60_000) });
     const value = await screen.findByText('▲ +8 bpm');
     expect(value).toHaveClass('kpi__value--up');
@@ -151,7 +162,7 @@ describe('Home', () => {
       const [entry] = await sessions.createEntries([
         { sessionId: session.id, itemId: item.id, position: 0, plannedSeconds: 300 },
       ]);
-      if (entry !== undefined) await sessions.updateEntry(entry.id, { outcome: 'done', tempoEnd });
+      if (entry !== undefined) await sessions.updateEntry(entry.id, { outcome: 'nailed', tempoEnd });
     }
     renderWithServices(<Home />, services);
     expect(

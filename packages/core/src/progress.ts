@@ -51,8 +51,8 @@ export function practisedDaysThisWeek(
 export const READY_SESSIONS = 3;
 
 /**
- * A Learning item with a target tempo whose last 3 logged entries (not
- * skipped), in 3 different sessions, all reached the target.
+ * A Learning item with a target tempo that was Nailed at or above the target
+ * in 3 different sessions (PRG-5: only clean reps count).
  */
 export function isReadyToMarkKnown(
   item: Pick<Item, 'id' | 'status' | 'targetTempo'>,
@@ -63,19 +63,41 @@ export function isReadyToMarkKnown(
 ): boolean {
   if (item.status !== 'learning' || item.targetTempo === undefined) return false;
   const target = item.targetTempo;
-  const logged = entries
-    .filter(
-      (e) =>
-        e.itemId === item.id &&
-        e.deletedAt === undefined &&
-        e.outcome !== undefined &&
-        e.outcome !== 'skipped',
-    )
-    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
-    .slice(0, READY_SESSIONS);
-  if (logged.length < READY_SESSIONS) return false;
-  if (new Set<UUID>(logged.map((e) => e.sessionId)).size < READY_SESSIONS) return false;
-  return logged.every((e) => e.tempoEnd !== undefined && e.tempoEnd >= target);
+  const sessions = new Set<UUID>(
+    entries
+      .filter(
+        (e) =>
+          e.itemId === item.id &&
+          e.deletedAt === undefined &&
+          e.outcome === 'nailed' &&
+          e.tempoEnd !== undefined &&
+          e.tempoEnd >= target,
+      )
+      .map((e) => e.sessionId),
+  );
+  return sessions.size >= READY_SESSIONS;
+}
+
+/**
+ * PRG-5: an item's clean tempo, the highest `tempoEnd` of its entries logged
+ * Nailed (only those logged before `before`, when given). Undefined until one exists.
+ */
+export function cleanTempo(
+  entries: readonly Pick<
+    SessionEntry,
+    'itemId' | 'outcome' | 'tempoEnd' | 'updatedAt' | 'deletedAt'
+  >[],
+  itemId: UUID,
+  before?: Date,
+): number | undefined {
+  let best: number | undefined;
+  for (const e of entries) {
+    if (e.itemId !== itemId || e.deletedAt !== undefined || e.outcome !== 'nailed') continue;
+    if (e.tempoEnd === undefined) continue;
+    if (before !== undefined && Date.parse(e.updatedAt) >= before.getTime()) continue;
+    if (best === undefined || e.tempoEnd > best) best = e.tempoEnd;
+  }
+  return best;
 }
 
 /** Home's tempo-gain tile looks back this many days. */
@@ -104,9 +126,9 @@ function playedEntries<E extends LoggedEntry>(entries: readonly E[], itemId: UUI
 }
 
 /**
- * Tempo gain for one item over a period: the last `tempoEnd` in the period
- * minus the first `tempoStart` in it. Skipped entries are ignored. Undefined
- * when the period has no entry with both tempos.
+ * Tempo gain for one item over a period (PRG-5): its clean tempo at the end
+ * of the period minus its clean tempo before the period. Undefined when it
+ * had no clean tempo before the period.
  */
 export function tempoGain(
   entries: readonly LoggedEntry[],
@@ -114,14 +136,10 @@ export function tempoGain(
   from: Date,
   to: Date,
 ): number | undefined {
-  const inPeriod = playedEntries(entries, itemId).filter((e) => {
-    const t = Date.parse(e.updatedAt);
-    return t >= from.getTime() && t <= to.getTime();
-  });
-  const first = inPeriod.find((e) => e.tempoStart !== undefined);
-  const last = [...inPeriod].reverse().find((e) => e.tempoEnd !== undefined);
-  if (first?.tempoStart === undefined || last?.tempoEnd === undefined) return undefined;
-  return last.tempoEnd - first.tempoStart;
+  const before = cleanTempo(entries, itemId, from);
+  if (before === undefined) return undefined;
+  const now = cleanTempo(entries, itemId, new Date(to.getTime() + 1)) ?? before;
+  return now - before;
 }
 
 /** Total bpm gained on Learning items over the last `days` days. */
@@ -146,6 +164,8 @@ export function gainLabel(bpm: number): string {
 
 export interface TempoPoint {
   tempo: number;
+  /** Logged Nailed: a clean point on the sparkline (PRG-5). */
+  clean?: true;
   /** When the entry was logged (ISO). */
   at: string;
   sessionId: UUID;
@@ -162,7 +182,12 @@ export function tempoHistory(
     if (e.tempoEnd === undefined) continue;
     // Later entries replace earlier ones from the same session, keeping order by last play.
     bySession.delete(e.sessionId);
-    bySession.set(e.sessionId, { tempo: e.tempoEnd, at: e.updatedAt, sessionId: e.sessionId });
+    bySession.set(e.sessionId, {
+      tempo: e.tempoEnd,
+      at: e.updatedAt,
+      sessionId: e.sessionId,
+      ...(e.outcome === 'nailed' ? { clean: true as const } : {}),
+    });
   }
   return [...bySession.values()].slice(-limit);
 }

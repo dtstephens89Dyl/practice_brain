@@ -187,8 +187,9 @@ Rules:
 In `packages/core/src/progress.ts`, pure functions over items, sessions and entries:
 
 - **Sessions this week:** completed sessions with `startedAt` in the current ISO week (Monday start, local time), one box per day.
-- **Tempo gain for a Learning item over a period:** last `tempoEnd` in the period minus first `tempoStart` in the period.
-- **Ready to mark Known:** a Learning item with a target tempo whose last 3 logged entries (outcome not `skipped`), in 3 different sessions, all have `tempoEnd ≥ targetTempo`.
+- **Clean tempo (PRG-5):** the highest `tempoEnd` of an item's entries logged `nailed` (`cleanTempo`). It has none until one exists. Done, Struggled and Skipped entries never raise it. The session screen shows it as "Clean 112" (22 px) under the working tempo, the sparkline rings clean points, and the KPI dashboard's top tempo is the clean tempo.
+- **Tempo gain for a Learning item over a period:** its clean tempo at the end of the period minus its clean tempo before the period. Items with no clean tempo before the period don't count.
+- **Ready to mark Known:** a Learning item with a target tempo that was logged `nailed` with `tempoEnd ≥ targetTempo` in 3 different sessions.
 - **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
 - **Library balance:** counts of Known, Learning and due items (GEN-8).
 
