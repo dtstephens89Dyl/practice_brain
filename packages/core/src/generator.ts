@@ -5,7 +5,8 @@
  */
 import type { Item, ItemStatus, Outcome, SessionEntry, SessionLength, SessionMode, UUID } from './model';
 import { createRng, shuffle, type Rng } from './random';
-import { STALE_DAYS, daysSincePlayed, stalenessDays } from './staleness';
+import { isDue, overdueRatio, playedToday } from './review';
+import { daysSincePlayed } from './staleness';
 
 export const DEFAULT_SLOT_MINUTES = 5;
 
@@ -105,8 +106,10 @@ function weightedDraw(
 }
 
 /**
- * Picks `count` items from one pool: every stale item (14+ days, never played
- * counts as 30) first, most stale first; then a weighted draw from the rest.
+ * Picks `count` items from one pool (GEN-8): every due item first, most
+ * overdue first (days overdue ÷ interval); then a weighted draw from the rest.
+ * A Learning item already played today waits until tomorrow, unless the pool
+ * would run short without it.
  */
 function pick(
   pool: readonly Item[],
@@ -117,13 +120,18 @@ function pick(
   // Shuffle first so ties break by seed, not by library order.
   const rated = shuffle(pool, rng).map((item) => ({
     item,
-    days: stalenessDays(item, input.now),
+    overdue: overdueRatio(item, input.now),
     weight: itemWeight(item, input.now, input.lastOutcomes?.get(item.id)),
   }));
-  const stale = rated.filter((r) => r.days >= STALE_DAYS).sort((a, b) => b.days - a.days);
-  const fresh = rated.filter((r) => r.days < STALE_DAYS);
-  const chosen = stale.slice(0, count).map((r) => r.item);
-  return [...chosen, ...weightedDraw(fresh, count - chosen.length, rng)];
+  const resting = (r: (typeof rated)[number]) =>
+    r.item.status === 'learning' && playedToday(r.item, input.now);
+  const ready = rated.filter((r) => !resting(r));
+  const due = ready.filter((r) => isDue(r.item, input.now)).sort((a, b) => b.overdue - a.overdue);
+  const chosen = due.slice(0, count).map((r) => r.item);
+  const rest = ready.filter((r) => !isDue(r.item, input.now));
+  const drawn = weightedDraw(rest, count - chosen.length, rng);
+  const short = count - chosen.length - drawn.length;
+  return [...chosen, ...drawn, ...weightedDraw(rated.filter(resting), short, rng)];
 }
 
 /** Position 0 is a Known warm-up when any Known item is chosen; the rest are shuffled. */

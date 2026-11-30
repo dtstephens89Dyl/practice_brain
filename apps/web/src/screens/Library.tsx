@@ -1,13 +1,13 @@
 import {
   SCORE_FILE_ACCEPT,
   SCORE_FILE_MESSAGES,
-  STALE_DAYS,
   browseLibrary,
   importSummary,
   importedSong,
   validateScoreFile,
   type SkippedFile,
   daysSincePlayed,
+  isDue,
   otherStatus,
   statusPatch,
   type Item,
@@ -50,15 +50,15 @@ const FILTERS: { value: LibraryFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'known', label: 'Known' },
   { value: 'learning', label: 'Learning' },
-  { value: 'stale', label: 'Stale' },
+  { value: 'due', label: 'Due' },
 ];
 
-/** Days since played; "New" if never played. Stale (14+ days) shows in --alert. */
+/** Days since played; "New" if never played. Due items (GEN-8) show in --alert. */
 function Played({ item, now }: { item: Item; now: Date }) {
   const days = daysSincePlayed(item, now);
   if (days === undefined) return <span className="library__played">New</span>;
   return (
-    <span className={`library__played${days >= STALE_DAYS ? ' alert' : ''}`}>
+    <span className={`library__played${isDue(item, now) ? ' alert' : ''}`}>
       {days === 1 ? '1 day' : `${days} days`}
     </span>
   );
@@ -74,7 +74,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   /** Items just switched to Learning without a goal: their row asks for one. */
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<LibrarySort>('stale');
+  const [sort, setSort] = useState<LibrarySort>('due');
   const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<string>();
@@ -323,7 +323,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
               value={sort}
               onChange={(e) => setSort(e.target.value as LibrarySort)}
             >
-              <option value="stale">Most stale first</option>
+              <option value="due">Most overdue first</option>
               <option value="name">Name</option>
             </select>
           </div>

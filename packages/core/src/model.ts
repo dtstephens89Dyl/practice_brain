@@ -74,6 +74,10 @@ export interface Item extends RecordMeta {
   rotateKeys?: boolean;
   /** Hide the score in sessions until Peek (SES-11). Only set with a score. */
   fromMemory?: boolean;
+  /** Days until it's due again after a play (GEN-8); unset = 7 Known, 2 Learning. */
+  intervalDays?: number;
+  /** When it's next due (GEN-8); unset = last played + interval, or now if never played. */
+  dueAt?: ISODate;
   /** Set when an entry is logged with any outcome except 'skipped'. */
   lastPlayedAt?: ISODate;
   /** When status last changed (for the Learning → Known KPI). */

@@ -30,7 +30,7 @@ export function App({ services }: { services?: AppServices }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   /** Open the session at its wrap-up (ended from Home). */
   const [wrapUp, setWrapUp] = useState(false);
-  /** The filter the library opens with; set when Home sends you to Stale. */
+  /** The filter the library opens with; set when Home sends you to Due. */
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('all');
 
   // A new version only reloads the app on Home, never during a session.

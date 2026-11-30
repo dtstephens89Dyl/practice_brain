@@ -77,6 +77,8 @@ interface Item {
   focus?: string;            // one specific target, ≤ 80 chars (SES-9); shown under the name in a session
   lastNote?: string;         // latest pencil note, ≤ 60 chars
   score?: ScoreRef;          // optional notation attachment
+  intervalDays?: number;     // review interval (GEN-8); unset = 7 Known, 2 Learning
+  dueAt?: ISODate;           // next review date (GEN-8); unset = lastPlayedAt + interval, or now
   rotateKeys?: boolean;      // move to the next key after each play (GEN-7); unset = on for scales
   fromMemory?: boolean;      // hide the score in sessions until Peek (SES-11); dropped without a score
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
@@ -159,11 +161,11 @@ Rules:
 2. **Split.** `learning = round(slots × learningShare)`, `known = slots − learning`. Shares: Just Play 0, Practice 0.4, Challenge 0.8. Round half up. Example: Practice at 30 min gives 6 slots, 4 known and 2 learning.
 3. **Shortfall.** If a pool has fewer items than its slots, use all of that pool and fill the gap from the other pool. Report `shortfall` and the `actual` split. Exception: Just Play never adds Learning items, so it returns fewer entries when Known items run out. `shortfallMessage(result, mode)` gives the Setup screen's copy for it.
 4. **No repeats.** An item appears at most once per session. If the whole library is smaller than `slots`, return every eligible item.
-5. **Weighting.** Pick without replacement, weighted:
-   - `days = whole days since lastPlayedAt`, or 30 if never played; capped at 30.
-   - `weight = 1 + days`.
-   - ×1.5 if the item's most recent logged outcome was `struggled`.
-   - Items with `days ≥ 14` are **stale**. Every stale item in a pool is picked before any non-stale item in that pool, most stale first, until the pool's slots are full. "Most stale" uses the real, uncapped days (never played counts as 30); ties break by the seed.
+5. **Due first, then weighted (GEN-8).** Each pool is filled in this order:
+   - **Review dates.** Every item has an interval (`intervalDays`; unset = 7 days for Known, 2 for Learning) and is due at `dueAt` (unset = `lastPlayedAt` + interval; never played = due now). See `review.ts`.
+   - **Due items first.** Every due item (`dueAt ≤ now`) in the pool is picked before any other, most overdue first by `overdueRatio` = days overdue ÷ interval, until the pool's slots are full. Ties break by the seed.
+   - **Then a weighted draw** of the rest, without replacement: `days = whole days since lastPlayedAt`, or 30 if never played, capped at 30; `weight = 1 + days`; ×1.5 if the item's most recent logged outcome was `struggled`.
+   - **Rest after today.** A Learning item already played today (same calendar day as `now`) is left out, unless the pool would run short without it; then it fills the last slots by weighted draw.
    - The item's last outcome is not stored on the item: the caller passes `lastOutcomes`, built with `latestOutcomes(entries)` (latest by `updatedAt`).
 6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up, `warmUp: true` on the entry). The rest are shuffled with the same seeded RNG.
    - **Warm-up tempo (GEN-6):** the warm-up is played at `warmUpTempo(tempo)` = 70% of the item's tempo, rounded, never below 40. The session screen shows "Warm-up · 70%".
@@ -175,7 +177,7 @@ Rules:
 
 `applyOutcome(item, entry, now)` in `packages/core/src/logging.ts` returns the updated item:
 
-- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set `tempo = entry.tempoEnd` when present, except that a warm-up never lowers the stored tempo (it only raises it when nudged above); set `currentKey` when the entry has a key: the key played, or for a rotating item (`rotatesKeys`: `rotateKeys`, on by default for scales) with two or more keys, the key after it in the item's list, wrapping round (GEN-7); set `lastNote` when the entry has a note.
+- `nailed`, `done`, `struggled`: set `lastPlayedAt = now`; set the review interval (Nailed doubles it, capped at 60 days; Done keeps it; Struggled sets 1 day) and `dueAt = now + interval` (GEN-8); set `tempo = entry.tempoEnd` when present, except that a warm-up never lowers the stored tempo (it only raises it when nudged above); set `currentKey` when the entry has a key: the key played, or for a rotating item (`rotatesKeys`: `rotateKeys`, on by default for scales) with two or more keys, the key after it in the item's list, wrapping round (GEN-7); set `lastNote` when the entry has a note.
 - `skipped`: change nothing except `lastNote` if a note was written. Skipping does not count as playing.
 - `nailed` on an item with a tempo: the wrap-up suggests `tempo + 4` for next time ("Clean at 112. Try 116 next time."). It is a suggestion, not an automatic change. When the item's last logged entry before this session was marked `tension` (`hadTension`), no suggestion is offered and the note zone shows "Last time: tension. Stay loose." instead of the last note.
 
@@ -187,7 +189,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 - **Tempo gain for a Learning item over a period:** last `tempoEnd` in the period minus first `tempoStart` in the period.
 - **Ready to mark Known:** a Learning item with a target tempo whose last 3 logged entries (outcome not `skipped`), in 3 different sessions, all have `tempoEnd ≥ targetTempo`.
 - **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
-- **Library balance:** counts of Known, Learning and stale items.
+- **Library balance:** counts of Known, Learning and due items (GEN-8).
 
 ## Session state machine (core)
 
@@ -199,7 +201,7 @@ In `packages/core/src/resume.ts`. When the app opens, `findResumable(sessions, n
 
 ## Wrap-up (core)
 
-`wrapUpSummary({ entries, allEntries, items, now })` in `packages/core/src/wrapup.ts` builds the wrap-up from logged entries only (skipped and unplayed entries add no minutes): whole minutes played, tempo changes per item ("A Dorian 108 → 112 ▲4"), the Nailed it suggestions, items ready to mark Known (`isReadyToMarkKnown` in `progress.ts`), and up to 5 stale items the next session will favour, most stale first. The web app holds a screen wake lock (`apps/web/src/app/wakeLock.ts`) while a session runs, releases it on pause and at wrap-up, and asks again when the tab becomes visible.
+`wrapUpSummary({ entries, allEntries, items, now })` in `packages/core/src/wrapup.ts` builds the wrap-up from logged entries only (skipped and unplayed entries add no minutes): whole minutes played, tempo changes per item ("A Dorian 108 → 112 ▲4"), the Nailed it suggestions, items ready to mark Known (`isReadyToMarkKnown` in `progress.ts`), and up to 5 due items the next session will favour, most overdue first ("Due next", GEN-8). The web app holds a screen wake lock (`apps/web/src/app/wakeLock.ts`) while a session runs, releases it on pause and at wrap-up, and asks again when the tab becomes visible.
 
 ## Offline and updates (web)
 

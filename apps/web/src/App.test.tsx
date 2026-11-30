@@ -26,7 +26,7 @@ describe('App', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
 
-  it('tapping stale opens the library filtered to stale', async () => {
+  it('tapping due opens the library filtered to due', async () => {
     const user = userEvent.setup();
     const services = testServices();
     const { items } = services.repositories;
@@ -47,9 +47,9 @@ describe('App', () => {
     await items.update(fresh.id, { lastPlayedAt: services.now().toISOString() });
     render(<App services={services} />);
 
-    await user.click(await screen.findByRole('button', { name: '1 stale' }));
+    await user.click(await screen.findByRole('button', { name: '1 due' }));
 
-    expect(screen.getByRole('button', { name: 'Stale' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Due' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByText('Never played')).toBeInTheDocument();
     expect(screen.queryByText('Played today')).not.toBeInTheDocument();
   });

@@ -4,6 +4,7 @@
  */
 import { keepsStoredTempo } from './guardrails';
 import { keyAfterPlaying } from './keys';
+import { dueAfter, nextInterval } from './review';
 import type { Item, SessionEntry } from './model';
 
 /** How much the wrap-up suggests adding after a clean (nailed) run. */
@@ -24,6 +25,9 @@ export function applyOutcome(
   if (entry.note !== undefined && entry.note.trim() !== '') next.lastNote = entry.note.trim();
   if (entry.outcome === undefined || entry.outcome === 'skipped') return next;
   next.lastPlayedAt = now.toISOString();
+  // GEN-8: the review interval stretches or shrinks, and the item is due again after it.
+  next.intervalDays = nextInterval(item, entry.outcome);
+  next.dueAt = dueAfter(now, next.intervalDays);
   // A warm-up at 70% never lowers the stored tempo (GEN-6).
   if (entry.tempoEnd !== undefined && !keepsStoredTempo(item, entry)) next.tempo = entry.tempoEnd;
   // GEN-7: a rotating item moves on to the key after the one played.
@@ -36,13 +40,15 @@ export function outcomePatch(
   item: Item,
   entry: Pick<SessionEntry, 'outcome' | 'tempoEnd' | 'key' | 'note' | 'warmUp'>,
   now: Date,
-): Pick<Item, 'lastPlayedAt' | 'tempo' | 'currentKey' | 'lastNote'> {
+): Pick<Item, 'lastPlayedAt' | 'tempo' | 'currentKey' | 'lastNote' | 'intervalDays' | 'dueAt'> {
   const next = applyOutcome(item, entry, now);
   return {
     lastPlayedAt: next.lastPlayedAt,
     tempo: next.tempo,
     currentKey: next.currentKey,
     lastNote: next.lastNote,
+    intervalDays: next.intervalDays,
+    dueAt: next.dueAt,
   };
 }
 

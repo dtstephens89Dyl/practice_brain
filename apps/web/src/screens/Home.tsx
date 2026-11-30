@@ -31,7 +31,7 @@ import { BackupSettings } from '../app/BackupSettings';
 interface HomeProps {
   /** Goes to session setup. */
   onStart?: () => void;
-  /** Opens the library with a filter, e.g. Stale. */
+  /** Opens the library with a filter, e.g. Due. */
   onOpenLibrary?: (filter: LibraryFilter) => void;
   /** Opens an interrupted session at its first unlogged item. */
   onResume?: (sessionId: string) => void;
@@ -148,13 +148,13 @@ export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) 
                   <span aria-hidden="true">◐</span> {balance.learning} Learning
                 </span>
               </p>
-              {balance.stale > 0 && (
+              {balance.due > 0 && (
                 <button
                   type="button"
-                  className="link balance__stale"
-                  onClick={() => onOpenLibrary?.('stale')}
+                  className="link balance__due"
+                  onClick={() => onOpenLibrary?.('due')}
                 >
-                  {balance.stale} stale
+                  {balance.due} due
                 </button>
               )}
             </section>

@@ -46,6 +46,8 @@ describe('logging rules', () => {
       tempo: 104,
       currentKey: 'A',
       lastNote: undefined,
+      intervalDays: expect.any(Number),
+      dueAt: expect.any(String),
     });
   });
 
