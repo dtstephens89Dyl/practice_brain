@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LADDER_DOWN,
+  LADDER_UP,
   MAX_PLAYBACK_SPEED,
   MIN_PLAYBACK_SPEED,
   atGoal,
@@ -8,12 +10,14 @@ import {
 } from '../src/index';
 
 describe('tempo nudge', () => {
-  it('nudge steps by 4 and clamps to 20 to 400', () => {
+  it('clean steps up 4 and miss steps down 8 within 20 to 400', () => {
+    expect(LADDER_UP).toBe(4);
+    expect(LADDER_DOWN).toBe(8);
     expect(nudgeTempo(112, 1)).toBe(116);
-    expect(nudgeTempo(112, -1)).toBe(108);
+    expect(nudgeTempo(112, -1)).toBe(104);
     expect(nudgeTempo(398, 1)).toBe(400);
     expect(nudgeTempo(400, 1)).toBe(400);
-    expect(nudgeTempo(22, -1)).toBe(20);
+    expect(nudgeTempo(26, -1)).toBe(20);
     expect(nudgeTempo(20, -1)).toBe(20);
     expect(nudgeTempo(undefined, 1)).toBe(60);
     expect(nudgeTempo(undefined, -1)).toBe(60);

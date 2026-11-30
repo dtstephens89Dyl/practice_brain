@@ -69,7 +69,8 @@ describe('Keyboard and pedal', () => {
     press('ArrowRight');
     press('ArrowRight');
     press('ArrowLeft');
-    expect(document.querySelector('.tempo__now')).toHaveTextContent('104');
+    // 100 + 4 + 4 − 8 (SES-12 ladder).
+    expect(document.querySelector('.tempo__now')).toHaveTextContent('100');
   });
 
   it('ignores keys typed into a field and with modifiers', async () => {

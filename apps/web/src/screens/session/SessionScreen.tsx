@@ -2,6 +2,8 @@ import {
   BREAK_MESSAGE,
   BREAK_SECONDS,
   FROM_MEMORY_LABEL,
+  LADDER_DOWN,
+  LADDER_UP,
   MODE_LABELS,
   TENSION_REMINDER,
   WARM_UP_PERCENT,
@@ -653,9 +655,8 @@ function RunningSession({
                   className="key nudge"
                   onClick={() => nudge(-1)}
                   disabled={!canNudge}
-                  aria-label="Tempo down 4"
                 >
-                  −
+                  Miss −{LADDER_DOWN}
                 </button>
                 <span className="tempo__now">{tempo ?? '—'}</span>
                 <button
@@ -663,13 +664,14 @@ function RunningSession({
                   className="key nudge"
                   onClick={() => nudge(1)}
                   disabled={!canNudge}
-                  aria-label="Tempo up 4"
                 >
-                  +
+                  Clean +{LADDER_UP}
                 </button>
                 <span className="tempo__goal">
                   {item?.targetTempo === undefined ? 'bpm' : `/ ${item.targetTempo} goal`}
                 </span>
+                {/* SES-12: tense last time, so Clean still works but the readout says hold. */}
+                {tense && <span className="tempo__hold">Hold</span>}
                 {atGoal(tempo, item?.targetTempo) && (
                   <span className="tempo__tick">
                     <span aria-hidden="true">✓</span>

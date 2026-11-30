@@ -21,7 +21,7 @@ async function open(tempo?: number, targetTempo?: number) {
 }
 
 const tempoNow = () => document.querySelector('.tempo__now')?.textContent;
-const up = () => fireEvent.click(screen.getByRole('button', { name: 'Tempo up 4' }));
+const up = () => fireEvent.click(screen.getByRole('button', { name: 'Clean +4' }));
 const phase = () => document.querySelector('.session')?.getAttribute('data-phase');
 
 describe('Tempo nudge', () => {
@@ -30,10 +30,46 @@ describe('Tempo nudge', () => {
     expect(tempoNow()).toBe('112');
     up();
     expect(tempoNow()).toBe('116');
-    fireEvent.click(screen.getByRole('button', { name: 'Tempo down 4' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tempo down 4' }));
-    expect(tempoNow()).toBe('108');
     expect(screen.getByText('/ 132 goal')).toBeInTheDocument();
+  });
+
+  it('miss key lowers the tempo by 8', async () => {
+    await open(112, 132);
+    fireEvent.click(screen.getByRole('button', { name: 'Miss −8' }));
+    expect(tempoNow()).toBe('104');
+    // ← is still the miss key, → the clean key.
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(tempoNow()).toBe('96');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(tempoNow()).toBe('100');
+    expect(screen.queryByText('Hold')).toBeNull();
+  });
+
+  it('tension shows hold on the readout', async () => {
+    const seeded = await seedSession(['A Dorian', 'Blues lick'], { now: () => new Date() });
+    const { sessions } = seeded.services.repositories;
+    const old = await sessions.create({
+      mode: 'practice',
+      lengthMinutes: 15,
+      seed: 2,
+      status: 'completed',
+      startedAt: '2026-11-29T09:00:00.000Z',
+    });
+    const [e] = await sessions.createEntries([
+      { sessionId: old.id, itemId: seeded.itemIds[0] ?? '', position: 0, plannedSeconds: 300 },
+    ]);
+    await sessions.updateEntry(e?.id ?? '', { outcome: 'done', tension: true });
+    renderWithServices(
+      <SessionScreen sessionId={seeded.sessionId} onExit={() => {}} />,
+      seeded.services,
+    );
+    await screen.findByRole('button', { name: 'Start item' });
+    const hold = screen.getByText('Hold');
+    expect(hold).toHaveClass('tempo__hold');
+    expect(hold.closest('.readout')).not.toBeNull();
+    // Clean +4 still works.
+    up();
+    expect(tempoNow()).toBe('104');
   });
 
   it('shows the at-goal tick when tempo reaches target', async () => {

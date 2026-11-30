@@ -80,7 +80,7 @@ describe('Playback', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 
     // A nudge changes the speed while it plays.
-    fireEvent.click(screen.getByRole('button', { name: 'Tempo up 4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clean +4' }));
     expect(api.playbackSpeed).toBeCloseTo(104 / 120);
     expect(screen.getByText('104 bpm')).toBeInTheDocument();
   });
