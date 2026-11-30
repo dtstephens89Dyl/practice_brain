@@ -10,6 +10,11 @@ const created: FakeApi[] = [];
 class FakeApi {
   tex = vi.fn();
   load = vi.fn();
+  play = vi.fn();
+  stop = vi.fn();
+  playbackSpeed = 1;
+  playerReady = { on: vi.fn() };
+  playerStateChanged = { on: vi.fn() };
   destroy = vi.fn();
   error = { on: vi.fn() };
   renderFinished = { on: vi.fn() };
@@ -27,7 +32,12 @@ class FakeApi {
   }
 }
 vi.mock('../notation/alphatab', () => ({
-  loadAlphaTab: () => Promise.resolve({ AlphaTabApi: FakeApi, StaveProfile: { ScoreTab: 1 } }),
+  loadAlphaTab: () =>
+    Promise.resolve({
+      AlphaTabApi: FakeApi,
+      StaveProfile: { ScoreTab: 1 },
+      synth: { PlayerState: { Playing: 1 } },
+    }),
 }));
 
 const LICK = '\\title "Test lick" 5.3 7.3 8.3 | 5.2 7.2 8.2';

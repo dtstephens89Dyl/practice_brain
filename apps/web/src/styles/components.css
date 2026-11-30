@@ -672,6 +672,28 @@
   display: none;
 }
 
+/* Play / Stop and the tempo it plays at, above the score. */
+.score__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.score__tempo {
+  font-family: var(--font-numbers);
+  color: var(--ink-soft);
+}
+
+/* alphaTab's playback cursor: a soft bar and a thin beat line, in theme tokens. */
+.score__surface .at-cursor-bar {
+  background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
+}
+
+.score__surface .at-cursor-beat {
+  background: var(--ink);
+  width: 2px;
+}
+
 .score__error {
   margin: 0;
   color: var(--alert);

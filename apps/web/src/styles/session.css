@@ -319,3 +319,8 @@
   min-height: 0;
   overflow: hidden;
 }
+
+/* The tempo readout already shows the playback tempo at stand size. */
+.session__score .score__tempo {
+  display: none;
+}
