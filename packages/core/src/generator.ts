@@ -5,7 +5,7 @@
  */
 import type { Item, ItemStatus, Outcome, SessionEntry, SessionLength, SessionMode, UUID } from './model';
 import { createRng, shuffle, type Rng } from './random';
-import { STALE_DAYS, daysSincePlayed } from './staleness';
+import { STALE_DAYS, daysSincePlayed, stalenessDays } from './staleness';
 
 export const DEFAULT_SLOT_MINUTES = 5;
 
@@ -115,7 +115,7 @@ function pick(
   // Shuffle first so ties break by seed, not by library order.
   const rated = shuffle(pool, rng).map((item) => ({
     item,
-    days: daysSincePlayed(item, input.now) ?? MAX_WEIGHT_DAYS,
+    days: stalenessDays(item, input.now),
     weight: itemWeight(item, input.now, input.lastOutcomes?.get(item.id)),
   }));
   const stale = rated.filter((r) => r.days >= STALE_DAYS).sort((a, b) => b.days - a.days);
