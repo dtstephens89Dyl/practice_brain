@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
 import { Toast } from '../components/Toast';
 import { ItemEditor } from './ItemEditor';
+import { TempoHistory } from '../components/TempoHistory';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
 
@@ -138,6 +139,7 @@ export function Library() {
           onCancel={() => setMode({ kind: 'list' })}
           onRemove={() => setConfirming(true)}
         />
+        <TempoHistory itemId={item.id} />
         {confirming && (
           <ConfirmDialog
             message={`Remove ${item.name} from your library? Past sessions keep their history.`}

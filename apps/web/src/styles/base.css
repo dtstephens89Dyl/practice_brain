@@ -110,3 +110,9 @@ h2 {
   display: flex;
   gap: var(--space-3);
 }
+
+.kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

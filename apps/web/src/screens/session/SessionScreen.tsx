@@ -4,6 +4,7 @@ import {
   actualSeconds,
   atGoal,
   firstUnloggedIndex,
+  tempoHistory,
   initialSessionState,
   nailedSuggestion,
   nudgeTempo,
@@ -19,6 +20,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useServices } from '../../app/AppContext';
 import { useWakeLock } from '../../app/wakeLock';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Sparkline } from '../../components/Sparkline';
 import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
@@ -38,6 +40,8 @@ interface Loaded {
   session: Session;
   entries: SessionEntry[];
   items: Map<string, Item>;
+  /** Every entry as the session opened, for the tempo sparkline (fixed while playing). */
+  history: SessionEntry[];
 }
 
 export function SessionScreen({
@@ -59,8 +63,9 @@ export function SessionScreen({
       const session = await repositories.sessions.get(sessionId);
       const entries = await repositories.sessions.listEntries(sessionId);
       const items = await repositories.items.list({ includeDeleted: true });
+      const history = await repositories.sessions.listAllEntries();
       if (live && session !== undefined) {
-        setLoaded({ session, entries, items: new Map(items.map((i) => [i.id, i])) });
+        setLoaded({ session, entries, items: new Map(items.map((i) => [i.id, i])), history });
       }
     })();
     return () => {
@@ -76,6 +81,7 @@ function RunningSession({
   session,
   entries,
   items: loadedItems,
+  history,
   onExit,
   wrapUp,
 }: Loaded & { onExit: () => void; wrapUp: boolean }) {
@@ -471,6 +477,9 @@ function RunningSession({
                   </span>
                 )}
               </span>
+              {item !== undefined && (
+                <Sparkline points={tempoHistory(history, item.id)} today={new Date(readAt)} />
+              )}
             </div>
           </div>
         </section>
