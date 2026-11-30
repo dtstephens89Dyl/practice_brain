@@ -3,7 +3,10 @@ import {
   endSession,
   findResumable,
   resumePrompt,
+  gainLabel,
   practisedDaysThisWeek,
+  totalTempoGain,
+  TEMPO_PERIOD_DAYS,
   sessionsThisWeek,
   type Session,
   type Resumable,
@@ -12,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { SoundToggle } from '../app/SoundToggle';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { KpiTile } from '../components/KpiTile';
 import { WeekBoxes } from '../components/WeekBoxes';
 
 interface HomeProps {
@@ -26,6 +30,7 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
   const { repositories, now } = useServices();
   const [resumable, setResumable] = useState<Resumable>();
   const [sessions, setSessions] = useState<Session[]>();
+  const [tempoGain, setTempoGain] = useState<number>();
 
   // Ends sessions left open over 12 hours, and offers to pick up a recent one.
   useEffect(() => {
@@ -36,6 +41,11 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
       if (!live) return;
       setResumable(found);
       setSessions(sessions);
+      const [items, entries] = await Promise.all([
+        repositories.items.list(),
+        repositories.sessions.listAllEntries(),
+      ]);
+      if (live) setTempoGain(totalTempoGain(items, entries, now()));
     })();
     return () => {
       live = false;
@@ -74,6 +84,15 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
           days={practisedDaysThisWeek(sessions, now())}
           count={sessionsThisWeek(sessions, now())}
         />
+      )}
+      {tempoGain !== undefined && (
+        <div className="kpis">
+          <KpiTile
+            label={`Tempo gains, ${TEMPO_PERIOD_DAYS} days`}
+            value={`${gainLabel(tempoGain)} bpm`}
+            positive={tempoGain > 0}
+          />
+        </div>
       )}
       <section className="settings" aria-labelledby="settings-heading">
         <h2 id="settings-heading">Settings</h2>

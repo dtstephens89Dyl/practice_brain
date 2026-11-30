@@ -76,3 +76,92 @@ export function isReadyToMarkKnown(
   if (new Set<UUID>(logged.map((e) => e.sessionId)).size < READY_SESSIONS) return false;
   return logged.every((e) => e.tempoEnd !== undefined && e.tempoEnd >= target);
 }
+
+/** Home's tempo-gain tile looks back this many days. */
+export const TEMPO_PERIOD_DAYS = 30;
+/** Sparklines show this many sessions. */
+export const SPARKLINE_SESSIONS = 10;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type LoggedEntry = Pick<
+  SessionEntry,
+  'itemId' | 'sessionId' | 'outcome' | 'tempoStart' | 'tempoEnd' | 'updatedAt' | 'deletedAt'
+>;
+
+/** An item's played entries (logged, not skipped), oldest first by `updatedAt`. */
+function playedEntries<E extends LoggedEntry>(entries: readonly E[], itemId: UUID): E[] {
+  return entries
+    .filter(
+      (e) =>
+        e.itemId === itemId &&
+        e.deletedAt === undefined &&
+        e.outcome !== undefined &&
+        e.outcome !== 'skipped',
+    )
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? -1 : a.updatedAt > b.updatedAt ? 1 : 0));
+}
+
+/**
+ * Tempo gain for one item over a period: the last `tempoEnd` in the period
+ * minus the first `tempoStart` in it. Skipped entries are ignored. Undefined
+ * when the period has no entry with both tempos.
+ */
+export function tempoGain(
+  entries: readonly LoggedEntry[],
+  itemId: UUID,
+  from: Date,
+  to: Date,
+): number | undefined {
+  const inPeriod = playedEntries(entries, itemId).filter((e) => {
+    const t = Date.parse(e.updatedAt);
+    return t >= from.getTime() && t <= to.getTime();
+  });
+  const first = inPeriod.find((e) => e.tempoStart !== undefined);
+  const last = [...inPeriod].reverse().find((e) => e.tempoEnd !== undefined);
+  if (first?.tempoStart === undefined || last?.tempoEnd === undefined) return undefined;
+  return last.tempoEnd - first.tempoStart;
+}
+
+/** Total bpm gained on Learning items over the last `days` days. */
+export function totalTempoGain(
+  items: readonly Pick<Item, 'id' | 'status' | 'deletedAt'>[],
+  entries: readonly LoggedEntry[],
+  now: Date,
+  days = TEMPO_PERIOD_DAYS,
+): number {
+  const from = new Date(now.getTime() - days * DAY_MS);
+  return items
+    .filter((i) => i.status === 'learning' && i.deletedAt === undefined)
+    .reduce((sum, i) => sum + (tempoGain(entries, i.id, from, now) ?? 0), 0);
+}
+
+/** "▲ +12", "▼ −4" or "0": the sign is always shown with the triangle. */
+export function gainLabel(bpm: number): string {
+  if (bpm > 0) return `▲ +${bpm}`;
+  if (bpm < 0) return `▼ −${Math.abs(bpm)}`;
+  return '0';
+}
+
+export interface TempoPoint {
+  tempo: number;
+  /** When the entry was logged (ISO). */
+  at: string;
+  sessionId: UUID;
+}
+
+/** `tempoEnd` for an item's last 10 sessions, oldest first: the sparkline's points. */
+export function tempoHistory(
+  entries: readonly LoggedEntry[],
+  itemId: UUID,
+  limit = SPARKLINE_SESSIONS,
+): TempoPoint[] {
+  const bySession = new Map<UUID, TempoPoint>();
+  for (const e of playedEntries(entries, itemId)) {
+    if (e.tempoEnd === undefined) continue;
+    // Later entries replace earlier ones from the same session, keeping order by last play.
+    bySession.delete(e.sessionId);
+    bySession.set(e.sessionId, { tempo: e.tempoEnd, at: e.updatedAt, sessionId: e.sessionId });
+  }
+  return [...bySession.values()].slice(-limit);
+}

@@ -95,4 +95,35 @@ describe('Home', () => {
     }
     expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
   });
+
+  it('gain tile shows the triangle and sign', async () => {
+    const services = testServices();
+    const { items, sessions } = services.repositories;
+    const item = await items.create({
+      name: 'A Dorian',
+      type: 'scale',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      tempo: 100,
+      targetTempo: 132,
+    });
+    const session = await sessions.create({
+      mode: 'practice',
+      lengthMinutes: 15,
+      seed: 1,
+      status: 'completed',
+      startedAt: TEST_NOW.toISOString(),
+    });
+    const [entry] = await sessions.createEntries([
+      { sessionId: session.id, itemId: item.id, position: 0, plannedSeconds: 300 },
+    ]);
+    if (entry !== undefined)
+      await sessions.updateEntry(entry.id, { outcome: 'done', tempoStart: 100, tempoEnd: 108 });
+    // The tile reads back 30 days from now, so look from just after the writes.
+    renderWithServices(<Home />, { ...services, now: () => new Date(TEST_NOW.getTime() + 60_000) });
+    const value = await screen.findByText('▲ +8 bpm');
+    expect(value).toHaveClass('kpi__value--up');
+    expect(screen.getByText('Tempo gains, 30 days')).toBeInTheDocument();
+  });
 });
