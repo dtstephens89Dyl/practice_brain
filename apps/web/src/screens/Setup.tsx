@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { ModeSelector } from '../components/ModeSelector';
 import { StatusChip } from '../components/StatusChip';
+import { keyLabel } from './labels';
 import { readSetupChoice, writeSetupChoice, type SetupChoice } from './setupPrefs';
 
 interface Library {
@@ -132,7 +133,7 @@ export function Setup({ onStarted }: SetupProps) {
                 <li key={e.itemId} className="preview__row">
                   <span className="preview__name">{item.name}</span>
                   <StatusChip status={item.status} />
-                  <span className="preview__key">{item.currentKey ?? '—'}</span>
+                  <span className="preview__key">{keyLabel(item) ?? '—'}</span>
                   <span className="preview__tempo">
                     {item.tempo === undefined ? '— bpm' : `${item.tempo} bpm`}
                   </span>

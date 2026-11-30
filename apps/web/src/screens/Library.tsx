@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
 import { Toast } from '../components/Toast';
 import { ItemEditor, type ScoreUpload } from './ItemEditor';
+import { itemMeta } from './labels';
 import { TempoHistory } from '../components/TempoHistory';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
@@ -261,13 +262,16 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
         <ul className="library" aria-label="Library items">
           {shown.map((item) => (
             <li key={item.id} className="library__row">
-              <button
-                type="button"
-                className="library__name"
-                onClick={() => setMode({ kind: 'edit', item })}
-              >
-                {item.name}
-              </button>
+              <div className="library__title">
+                <button
+                  type="button"
+                  className="library__name"
+                  onClick={() => setMode({ kind: 'edit', item })}
+                >
+                  {item.name}
+                </button>
+                <span className="library__meta">{itemMeta(item)}</span>
+              </div>
               <StatusChip status={item.status} onToggle={() => void toggleStatus(item)} />
               <span className="library__tempo">
                 {tempoText(

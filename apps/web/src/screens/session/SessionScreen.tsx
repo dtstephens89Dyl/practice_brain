@@ -26,6 +26,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
 import { WrapUp } from './WrapUp';
+import { keyLabel } from '../labels';
 
 export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
   { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
@@ -415,7 +416,7 @@ function RunningSession({
             {item !== undefined && <StatusChip status={item.status} />}
             <h1 className="session__name">{item?.name}</h1>
             {item?.currentKey !== undefined && (
-              <p className="session__key">Key {item.currentKey}</p>
+              <p className="session__key">Key {keyLabel(item)}</p>
             )}
             {item !== undefined && item.tags.length > 0 && (
               <p className="session__tags">{item.tags.join(' · ')}</p>
