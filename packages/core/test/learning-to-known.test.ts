@@ -21,27 +21,23 @@ function entry(sessionId: string, tempoEnd: number, over: Partial<SessionEntry> 
 }
 
 describe('Learning to Known', () => {
-  it('ready to mark known after 3 sessions at goal', () => {
-    const entries = [entry('s0', 100), entry('s1', 120), entry('s2', 124), entry('s3', 120)];
-    expect(isReadyToMarkKnown(dorian, entries)).toBe(true);
-    expect(readyToMarkKnown([dorian, { ...dorian, id: 'other' }], entries)).toEqual([dorian]);
+  it('ready to mark known needs nailed at goal in three sessions', () => {
+    const nailed = (sessionId: string, tempoEnd: number) =>
+      entry(sessionId, tempoEnd, { outcome: 'nailed' });
+    const entries = [nailed('s1', 120), nailed('s2', 124), entry('s3', 128)];
+    // Done at goal isn't clean.
+    expect(isReadyToMarkKnown(dorian, entries)).toBe(false);
+    // Nailed below goal doesn't count.
+    expect(isReadyToMarkKnown(dorian, [...entries, nailed('s4', 116)])).toBe(false);
+    // Two nailed reps in one session count once.
+    expect(isReadyToMarkKnown(dorian, [...entries, nailed('s2', 128)])).toBe(false);
+    // A later struggle doesn't undo the clean reps.
+    const ready = [...entries, nailed('s5', 120), entry('s6', 100, { outcome: 'struggled' })];
+    expect(isReadyToMarkKnown(dorian, ready)).toBe(true);
+    expect(readyToMarkKnown([dorian, { ...dorian, id: 'other' }], ready)).toEqual([dorian]);
     // Only Learning items with a target are ever ready.
-    expect(isReadyToMarkKnown({ ...dorian, status: 'known' }, entries)).toBe(false);
-    expect(isReadyToMarkKnown({ ...dorian, targetTempo: undefined }, entries)).toBe(false);
-  });
-
-  it('not ready when one of the last 3 was below goal', () => {
-    const entries = [entry('s1', 120), entry('s2', 116), entry('s3', 124)];
-    expect(isReadyToMarkKnown(dorian, entries)).toBe(false);
-    // A skipped entry doesn't count either way.
-    const withSkip = [...entries, entry('s4', 120), entry('s5', 60, { outcome: 'skipped' })];
-    expect(isReadyToMarkKnown(dorian, withSkip)).toBe(false);
-    expect(isReadyToMarkKnown(dorian, [...withSkip, entry('s6', 128)])).toBe(true);
-  });
-
-  it('not ready when the 3 entries are in fewer than 3 sessions', () => {
-    const entries = [entry('s1', 120), entry('s2', 124), entry('s2', 128)];
-    expect(isReadyToMarkKnown(dorian, entries)).toBe(false);
+    expect(isReadyToMarkKnown({ ...dorian, status: 'known' }, ready)).toBe(false);
+    expect(isReadyToMarkKnown({ ...dorian, targetTempo: undefined }, ready)).toBe(false);
   });
 
   it('counts moves to known within the period', () => {

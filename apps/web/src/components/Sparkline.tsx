@@ -11,7 +11,7 @@ const sameLocalDay = (a: Date, b: Date) =>
 
 /**
  * Tempo over the last sessions: a plain line with no axes. Today's point is a
- * filled `--known` dot. The values are given as text for screen readers, and
+ * filled `--known` dot; clean (Nailed) points are open rings (PRG-5). The values are given as text for screen readers, and
  * `showValues` lists them under the line.
  */
 export function Sparkline({
@@ -25,13 +25,14 @@ export function Sparkline({
 }) {
   if (points.length === 0) return null;
   const tempos = points.map((p) => p.tempo);
+  // PRG-5: clean points are named for screen readers and ticked in the values.
   const min = Math.min(...tempos);
   const max = Math.max(...tempos);
   const x = (i: number) =>
     points.length === 1 ? W / 2 : PAD + (i * (W - 2 * PAD)) / (points.length - 1);
   const y = (t: number) =>
     max === min ? H / 2 : H - PAD - ((t - min) * (H - 2 * PAD)) / (max - min);
-  const values = tempos.join(', ');
+  const values = points.map((p) => (p.clean ? `${p.tempo} clean` : `${p.tempo}`)).join(', ');
 
   return (
     <figure className="sparkline">
@@ -55,8 +56,23 @@ export function Sparkline({
             />
           ) : null,
         )}
+        {points.map((p, i) =>
+          p.clean === true ? (
+            <circle
+              key={`clean-${p.sessionId}`}
+              className="sparkline__clean"
+              cx={x(i)}
+              cy={y(p.tempo)}
+              r={6}
+            />
+          ) : null,
+        )}
       </svg>
-      {showValues && <figcaption className="sparkline__values">{tempos.join(' · ')}</figcaption>}
+      {showValues && (
+        <figcaption className="sparkline__values">
+          {points.map((p) => (p.clean ? `${p.tempo} ✓` : `${p.tempo}`)).join(' · ')}
+        </figcaption>
+      )}
     </figure>
   );
 }

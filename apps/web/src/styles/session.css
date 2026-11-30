@@ -218,6 +218,13 @@
   color: var(--ink-soft);
 }
 
+/* PRG-5: the highest tempo logged Nailed, small under the working tempo. */
+.tempo__clean {
+  display: block;
+  font: 500 22px/1.2 var(--font-numbers);
+  color: var(--ink-soft);
+}
+
 .session__actions {
   display: flex;
   justify-content: center;
