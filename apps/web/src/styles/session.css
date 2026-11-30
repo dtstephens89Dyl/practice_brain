@@ -167,6 +167,7 @@
 
 .tempo {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   line-height: 1;
   gap: var(--space-3);
@@ -178,6 +179,19 @@
   font-size: 56px;
   font-weight: 500;
   line-height: 1;
+}
+
+.nudge {
+  align-self: center;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  font: 500 32px/1 var(--font-numbers);
+}
+
+.tempo__tick {
+  font-size: 32px;
+  color: var(--known);
 }
 
 .tempo__goal {
