@@ -1,9 +1,9 @@
 import {
   READY_PROMPT,
+  spotCleanLine,
   milestoneLine,
   pinSuggestion,
   playedItems,
-  statusPatch,
   tempoGainLine,
   wrapUpSummary,
   type Item,
@@ -12,6 +12,7 @@ import {
 } from '@practice-brain/core';
 import { useEffect, useState } from 'react';
 import { useServices } from '../../app/AppContext';
+import { markItemKnown } from '../../app/markKnown';
 import { StatusChip } from '../../components/StatusChip';
 import { Reflection } from './Reflection';
 
@@ -45,7 +46,7 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
   }, [repositories, session.id, saved, now]);
 
   async function markKnown(item: Item) {
-    await repositories.items.update(item.id, statusPatch(item, 'known', now()));
+    await markItemKnown(repositories, item, now());
     setMarked((s) => new Set(s).add(item.id));
   }
 
@@ -91,7 +92,10 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
           <ul className="wrapup__list">
             {summary.readyToMarkKnown.map((item) => (
               <li key={item.id} className="wrapup__ready">
-                <span>{item.name}</span>
+                {/* NOT-8: a clean spot goes back into the full piece. */}
+                <span className={item.bars === undefined ? undefined : 'pencil-note'}>
+                  {spotCleanLine(item) ?? item.name}
+                </span>
                 {marked.has(item.id) ? (
                   <StatusChip status="known" />
                 ) : (

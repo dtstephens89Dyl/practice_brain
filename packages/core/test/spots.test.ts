@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../src/model';
 import { storedItem } from './fixtures';
 import { generateSession } from '../src/generator';
+import { applyOutcome } from '../src/logging';
+import { cleanSpotNote, cleanSpotPatch, spotCleanLine } from '../src/spots';
 import { barsLabel, makeSpot, nestSpots, orderBars, spotsOf, validBars } from '../src/spots';
 
 const song: Item = {
@@ -97,5 +99,29 @@ describe('problem spots', () => {
     });
     expect(r.entries.map((e) => e.itemId)).toContain(spot.id);
     expect(r.actual.learning).toBeGreaterThan(0);
+  });
+
+  it('a clean spot goes back into context once', () => {
+    expect(spotCleanLine({ type: 'song', bars: { start: 9, end: 12 } })).toBe(
+      'Bars 9–12 are clean at goal. Play them in the full song next time.',
+    );
+    expect(spotCleanLine({ type: 'lick', bars: { start: 3, end: 3 } })).toBe(
+      'Bar 3 is clean at goal. Play it in the full lick next time.',
+    );
+    expect(spotCleanLine({ type: 'song' })).toBeUndefined();
+
+    const first = cleanSpotPatch({}, { bars: { start: 9, end: 12 } });
+    expect(first).toEqual({ cleanSpots: [{ start: 9, end: 12 }] });
+    const both = {
+      ...cleanSpotPatch({ cleanSpots: [{ start: 9, end: 12 }] }, { bars: { start: 1, end: 4 } }),
+    };
+    expect(cleanSpotNote(both)).toBe('Spot clean: bars 1–4 · bars 9–12');
+    expect(cleanSpotPatch(both, { bars: { start: 9, end: 12 } })).toEqual({});
+
+    // Shown in one session: logging the parent clears it, a skip doesn't.
+    const parent = { ...song, cleanSpots: [{ start: 9, end: 12 }] };
+    const now = new Date('2026-11-30T09:00:00.000Z');
+    expect(applyOutcome(parent, { outcome: 'skipped' }, now).cleanSpots).toHaveLength(1);
+    expect(applyOutcome(parent, { outcome: 'done' }, now).cleanSpots).toBeUndefined();
   });
 });

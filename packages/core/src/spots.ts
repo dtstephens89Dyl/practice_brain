@@ -2,7 +2,7 @@
  * Problem spots (NOT-6): a few bars of an item's score that become their own
  * Learning item, listed under the parent.
  */
-import type { Item, NewItem, SpotBars, UUID } from './model';
+import type { Item, ItemPatch, ItemType, NewItem, SpotBars, UUID } from './model';
 
 /** A spot starts this much slower than its parent. */
 export const SPOT_SLOWER_PERCENT = 20;
@@ -100,4 +100,44 @@ export function nestSpots<I extends Pick<Item, 'id' | 'parentId' | 'bars' | 'del
     out.push(...spotsOf(items, item.id).filter(nested));
   }
   return out;
+}
+
+const WHOLE: Record<ItemType, string> = {
+  song: 'song',
+  scale: 'scale',
+  lick: 'lick',
+  exercise: 'exercise',
+};
+
+/**
+ * NOT-8, on the wrap-up for a spot ready to mark Known: "Bars 9–12 are clean
+ * at goal. Play them in the full song next time."
+ */
+export function spotCleanLine(spot: Pick<Item, 'type' | 'bars'>): string | undefined {
+  if (spot.bars === undefined) return undefined;
+  const one = spot.bars.start === spot.bars.end;
+  const label = barsLabel(spot.bars);
+  const bars = label.charAt(0).toUpperCase() + label.slice(1);
+  return `${bars} ${one ? 'is' : 'are'} clean at goal. Play ${one ? 'it' : 'them'} in the full ${WHOLE[spot.type]} next time.`;
+}
+
+/**
+ * NOT-8: the parent's patch when one of its spots is marked Known, so its next
+ * session says so. Empty when the spot is already listed.
+ */
+export function cleanSpotPatch(
+  parent: Pick<Item, 'cleanSpots'>,
+  spot: Pick<Item, 'bars'>,
+): ItemPatch {
+  if (spot.bars === undefined) return {};
+  const bars = spot.bars;
+  const listed = parent.cleanSpots ?? [];
+  if (listed.some((b) => b.start === bars.start && b.end === bars.end)) return {};
+  return { cleanSpots: [...listed, { ...bars }].sort((a, b) => a.start - b.start) };
+}
+
+/** NOT-8, the parent's note zone: "Spot clean: bars 9–12" (more joined with " · "). */
+export function cleanSpotNote(item: Pick<Item, 'cleanSpots'>): string | undefined {
+  if (item.cleanSpots === undefined || item.cleanSpots.length === 0) return undefined;
+  return `Spot clean: ${item.cleanSpots.map(barsLabel).join(' · ')}`;
 }

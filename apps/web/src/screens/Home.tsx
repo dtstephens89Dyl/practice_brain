@@ -15,7 +15,6 @@ import {
   readyToMarkKnown,
   resumePrompt,
   sessionsThisWeek,
-  statusPatch,
   totalTempoGain,
   type Item,
   type LibraryFilter,
@@ -25,6 +24,7 @@ import {
 } from '@practice-brain/core';
 import { useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
+import { markItemKnown } from '../app/markKnown';
 import { SoundToggle } from '../app/SoundToggle';
 import { KpiTile } from '../components/KpiTile';
 import { WeekBoxes } from '../components/WeekBoxes';
@@ -82,7 +82,7 @@ export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) 
   }
 
   async function markKnown(item: Item) {
-    await repositories.items.update(item.id, statusPatch(item, 'known', now()));
+    await markItemKnown(repositories, item, now());
     setVersion((v) => v + 1);
   }
 

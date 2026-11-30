@@ -22,6 +22,7 @@ import {
 } from '@practice-brain/core';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useServices } from '../app/AppContext';
+import { markItemKnown } from '../app/markKnown';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
 import { Toast } from '../components/Toast';
@@ -166,7 +167,8 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
 
   async function toggleStatus(item: Item) {
     const next = otherStatus(item.status);
-    await repositories.items.update(item.id, statusPatch(item, next, now()));
+    if (next === 'known') await markItemKnown(repositories, item, now());
+    else await repositories.items.update(item.id, statusPatch(item, next, now()));
     setAskGoal((ids) => {
       const out = new Set(ids);
       if (next === 'learning' && item.targetTempo === undefined) out.add(item.id);
