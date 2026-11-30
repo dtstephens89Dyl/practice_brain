@@ -16,7 +16,9 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Practice' }));
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
 
-    expect(await screen.findByText('Ready · Item 1 of 1')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'A Dorian' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'A Dorian' })).toBeInTheDocument();
+    expect(screen.getByText('Item 1 of 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start item' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
 });
