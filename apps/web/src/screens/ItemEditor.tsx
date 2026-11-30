@@ -6,6 +6,7 @@ import {
   SCORE_FILE_ACCEPT,
   cleanTags,
   formatKey,
+  genreChoices,
   hasErrors,
   isScaleId,
   isScaleKey,
@@ -59,6 +60,7 @@ interface FormValues {
   currentKey: string;
   /** Songs only; '' until chosen. */
   tonality: Tonality | '';
+  genre: string;
   tempo: string;
   targetTempo: string;
   /** Stored form: lowercase, trimmed. */
@@ -79,6 +81,7 @@ const EMPTY: FormValues = {
   keys: [],
   currentKey: '',
   tonality: '',
+  genre: '',
   tempo: '',
   targetTempo: '',
   tags: [],
@@ -103,6 +106,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     keys: sortKeys(cleanKeys(item.keys ?? [])),
     currentKey: item.currentKey === undefined ? '' : readKey(item.currentKey),
     tonality: item.tonality ?? '',
+    genre: item.genre ?? '',
     tempo: item.tempo?.toString() ?? '',
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: cleanTags(item.tags ?? []),
@@ -134,6 +138,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     keys: v.keys,
     currentKey: v.currentKey === '' ? undefined : v.currentKey,
     tonality: v.type === 'song' && v.tonality !== '' ? v.tonality : undefined,
+    genre: v.genre,
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
@@ -482,6 +487,23 @@ export function ItemEditor({
                 />
                 {error('targetTempo')}
               </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor={`${id}-genre`}>Genre</label>
+              <input
+                id={`${id}-genre`}
+                list={`${id}-genres`}
+                value={values.genre}
+                onChange={(e) => set('genre', e.target.value)}
+                placeholder="Blues"
+                autoComplete="off"
+              />
+              <datalist id={`${id}-genres`} data-testid="genre-suggestions">
+                {genreChoices(library).map((g) => (
+                  <option key={g} value={g} />
+                ))}
+              </datalist>
             </div>
 
             <ChipPicker

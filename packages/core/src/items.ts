@@ -2,6 +2,7 @@
  * Library item rules: validation and defaults for the item form.
  */
 import { parseKey } from './keys';
+import { cleanGenre } from './genres';
 import { cleanTags } from './tags';
 import type { Item, ItemPatch, ItemStatus, NewItem } from './model';
 
@@ -62,6 +63,9 @@ export function normalizeItem<T extends NewItem>(item: T): T {
         : keys[0];
   const out: T = { ...item, name: item.name.trim(), keys, tags, currentKey };
   if (out.currentKey === undefined) delete out.currentKey;
+  const genre = cleanGenre(out.genre);
+  if (genre === undefined) delete out.genre;
+  else out.genre = genre;
   // Only songs carry a tonality (LIB-7).
   if (out.type !== 'song' || out.tonality === undefined) delete out.tonality;
   return out;

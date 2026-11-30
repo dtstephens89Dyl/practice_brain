@@ -21,7 +21,9 @@ export function keyLabel(
   return item.tonality === undefined ? formatKey(key) : `${formatKey(key)} ${item.tonality}`;
 }
 
-/** The small line under a library row's name: type, then key. */
-export function itemMeta(item: Pick<Item, 'type' | 'currentKey' | 'tonality'>): string {
-  return [TYPE_LABELS[item.type], keyLabel(item)].filter((s) => s !== undefined).join(' · ');
+/** The small line under a library row's name: type, genre, then key. */
+export function itemMeta(item: Pick<Item, 'type' | 'currentKey' | 'tonality' | 'genre'>): string {
+  return [TYPE_LABELS[item.type], item.genre, keyLabel(item)]
+    .filter((s) => s !== undefined && s !== '')
+    .join(' · ');
 }

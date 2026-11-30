@@ -61,6 +61,8 @@ export interface Item extends RecordMeta {
   tempo?: number;
   /** Goal bpm; expected for Learning items. */
   targetTempo?: number;
+  /** One style, e.g. "Blues"; first letter capitalised (LIB-9). */
+  genre?: string;
   /** Technique tags, e.g. ["alt picking"]. */
   tags: string[];
   /** Latest pencil note, at most 60 characters. */
