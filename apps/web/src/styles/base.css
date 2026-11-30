@@ -1,15 +1,99 @@
-/* Minimal reset for the scaffold. Design tokens and themes arrive in FND-3 (styles/tokens.css). */
+/* Base styles. Colours, spacing and type come from tokens.css. */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+html {
+  background-color: var(--paper);
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--font-interface);
+  font-size: 18px;
+  line-height: var(--rule-gap);
+  /* Ruled paper: 1 px --rule every 32 px on --paper. */
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--rule-gap) - 1px),
+    var(--rule) calc(var(--rule-gap) - 1px),
+    var(--rule) var(--rule-gap)
+  );
+}
+
+h1,
+h2 {
+  font-family: var(--font-names);
+  font-weight: 600;
+  margin: 0;
+}
+
+h1 {
+  font-size: 40px;
+  line-height: 48px;
+}
+
+h2 {
+  font-size: 28px;
+  line-height: var(--rule-gap);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.label {
+  font-family: var(--font-numbers);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 .home {
-  padding: 48px;
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-7);
+}
+
+/* Segmented control (theme toggle; the mode selector follows the same look). */
+.segmented {
+  display: inline-flex;
+  gap: var(--space-2);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.segmented label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  background: var(--sheet);
+  border: 2px solid var(--rule);
+  border-radius: var(--radius-key);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented label:has(input:checked) {
+  border-color: var(--pencil);
+}
+
+.segmented label:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }

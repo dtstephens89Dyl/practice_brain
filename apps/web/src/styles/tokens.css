@@ -1,0 +1,103 @@
+/*
+ * Design tokens (docs/design-bible.md). Components use only these variables:
+ * no raw hex colours outside this file.
+ *
+ * Paper is the default. Stage applies when the system prefers dark, unless
+ * the player picked Paper, or whenever they picked Stage. The theme code sets
+ * data-theme on <html>; the media query covers the moment before it runs.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: Paper (light) */
+  --paper: #eef0ea;
+  --sheet: #fbfbf8;
+  --rule: #d7dcd2;
+  --ink: #26313d;
+  --ink-soft: #5c6672;
+  --pencil: #2457c5;
+  --known: #2e7a58;
+  --learning: #9a5b00;
+  --alert: #b3361b;
+
+  /* Spacing scale (8 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Ruled paper: a 1 px line every 32 px */
+  --rule-gap: 32px;
+
+  /* Corners */
+  --radius-sheet: 4px;
+  --radius-key: 10px;
+  --radius-chip: 999px;
+
+  /* Depth: one offset shadow, no blur. Keys get a bottom edge instead. */
+  --shadow-sheet: 6px 6px 0 var(--rule);
+  --key-edge: 4px;
+
+  /* Focus */
+  --focus-ring: 0 0 0 3px var(--pencil);
+
+  /* Type */
+  --font-names: 'Fraunces', Georgia, serif;
+  --font-numbers: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-interface: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-notes: 'Caveat', 'Comic Sans MS', cursive;
+
+  /* Motion: only at transitions, 250 ms or less; cuts with reduced motion */
+  --motion: 250ms;
+}
+
+/* Stage (dark), when the system prefers dark and Paper was not picked. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='paper']) {
+    color-scheme: dark;
+    --paper: #14181d;
+    --sheet: #1d232a;
+    --rule: #2a323b;
+    --ink: #e8ebe4;
+    --ink-soft: #9aa5b1;
+    --pencil: #8fb0ff;
+    --known: #5fcf9a;
+    --learning: #ffb020;
+    --alert: #ff7a5c;
+  }
+}
+
+/* Stage (dark), when picked or resolved by the theme code. */
+:root[data-theme='stage'] {
+  color-scheme: dark;
+  --paper: #14181d;
+  --sheet: #1d232a;
+  --rule: #2a323b;
+  --ink: #e8ebe4;
+  --ink-soft: #9aa5b1;
+  --pencil: #8fb0ff;
+  --known: #5fcf9a;
+  --learning: #ffb020;
+  --alert: #ff7a5c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
