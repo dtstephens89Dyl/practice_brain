@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { LazyScoreView } from './LazyScoreView';
 import type { ScoreSource } from './ScoreView';
+import { generatedSource } from './generatedSource';
 
-/** Shows an item's saved score: typed alphaTex, or an attached file loaded from storage. */
+/** Shows an item's saved score: typed alphaTex, a generated scale, or an attached file loaded from storage. */
 export function ItemScore({
   score,
   label,
@@ -31,6 +32,7 @@ export function ItemScore({
 
   let source: ScoreSource | undefined;
   if (score.kind === 'alphatex') source = { kind: 'tex', tex: score.source };
+  else if (score.kind === 'generated-scale') source = generatedSource(score);
   else if (score.kind === 'file' && loaded?.id === score.fileId && loaded.data !== null)
     source = { kind: 'bytes', data: loaded.data, track: score.track };
 

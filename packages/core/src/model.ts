@@ -36,7 +36,14 @@ export type ScoreRef =
       /** Which track of a multi-track file to show (0-based); first track when absent. */
       track?: number;
     }
-  | { kind: 'generated-scale'; scale: string; key: string; position: number };
+  | {
+      kind: 'generated-scale';
+      scale: string;
+      key: string;
+      position: number;
+      /** CAGED (positions 1–5) when absent; '3nps' for three notes per string (1–7). */
+      system?: 'caged' | '3nps';
+    };
 
 export interface Item extends RecordMeta {
   name: string;
