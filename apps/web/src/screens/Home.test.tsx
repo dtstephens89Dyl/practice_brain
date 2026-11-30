@@ -198,4 +198,43 @@ describe('Home', () => {
     await user.click(start);
     expect(onStart).toHaveBeenCalled();
   });
+
+  it('home shows total and this week', async () => {
+    // Two sessions last month and one this week (TEST_NOW is Monday 30 Nov).
+    let t = TEST_NOW.getTime() - 30 * 86_400_000;
+    const services = testServices({
+      repositories: createMemoryRepositories({
+        now: () => new Date((t += 1000)),
+        newId: () => crypto.randomUUID(),
+      }),
+    });
+    const { sessions } = services.repositories;
+    const play = async (seconds: number[], outcome: 'done' | 'skipped' = 'done') => {
+      const session = await sessions.create({
+        mode: 'practice',
+        lengthMinutes: 60,
+        seed: 1,
+        status: 'completed',
+        startedAt: new Date(t).toISOString(),
+      });
+      const entries = await sessions.createEntries(
+        seconds.map((_, position) => ({
+          sessionId: session.id,
+          itemId: `item-${position}`,
+          position,
+          plannedSeconds: 300,
+        })),
+      );
+      for (const [i, e] of entries.entries())
+        await sessions.updateEntry(e.id, { outcome, actualSeconds: seconds[i] });
+    };
+    await play([20 * 3600, 3600]);
+    await play([19 * 3600 + 5 * 60], 'done');
+    await play([600], 'skipped');
+    t = TEST_NOW.getTime();
+    await play([3600, 3900]); // 2 h 5 min, with overtime
+    renderWithServices(<Home />, { ...services, now: () => new Date(TEST_NOW.getTime() + 60_000) });
+    expect(await screen.findByText('42 h 10 min practised')).toBeInTheDocument();
+    expect(screen.getByText('2 h 5 min this week')).toBeInTheDocument();
+  });
 });

@@ -190,6 +190,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 - **Clean tempo (PRG-5):** the highest `tempoEnd` of an item's entries logged `nailed` (`cleanTempo`). It has none until one exists. Done, Struggled and Skipped entries never raise it. The session screen shows it as "Clean 112" (22 px) under the working tempo, the sparkline rings clean points, and the KPI dashboard's top tempo is the clean tempo.
 - **Tempo gain for a Learning item over a period:** its clean tempo at the end of the period minus its clean tempo before the period. Items with no clean tempo before the period don't count.
 - **Ready to mark Known:** a Learning item with a target tempo that was logged `nailed` with `tempoEnd ≥ targetTempo` in 3 different sessions.
+- **Practice time (PRG-6, `practiceTime.ts`):** the sum of `actualSeconds`, overtime included, over entries logged with any outcome except `skipped`. Breaks and unplayed entries add nothing. Home's This week tile shows it this ISO week and all time ("2 h 5 min this week", "42 h 10 min practised"; minutes only under an hour).
 - **Learning → Known moves:** items whose `status` is `known` and whose `statusChangedAt` is within the period.
 - **Library balance:** counts of Known, Learning and due items (GEN-8).
 
