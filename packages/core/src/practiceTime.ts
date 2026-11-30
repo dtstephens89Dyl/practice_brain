@@ -31,3 +31,31 @@ export function practiceTimeLabel(seconds: number): string {
   if (hours === 0) return `${minutes} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+/** PRG-7: the first milestones in hours; after the last, every 100 hours. */
+export const FIRST_MILESTONES = [10, 25, 50, 100] as const;
+
+/** The milestone in hours at or after `hours`: 10, 25, 50, 100, 200, 300, … */
+export function nextMilestone(hours: number): number {
+  for (const m of FIRST_MILESTONES) if (m >= hours) return m;
+  return Math.ceil(hours / 100) * 100;
+}
+
+/**
+ * The highest milestone (hours) passed going from `beforeSeconds` to
+ * `afterSeconds` of practice, or undefined when none was. A session that
+ * passes two reports only the higher, so each shows once.
+ */
+export function milestoneCrossed(beforeSeconds: number, afterSeconds: number): number | undefined {
+  let crossed: number | undefined;
+  // Above the old total and at or below the new one.
+  for (let m = nextMilestone(0); m * 3600 <= afterSeconds; m = nextMilestone(m + 1)) {
+    if (m * 3600 > beforeSeconds) crossed = m;
+  }
+  return crossed;
+}
+
+/** "100 hours practised." */
+export function milestoneLine(hours: number): string {
+  return `${hours} hours practised.`;
+}
