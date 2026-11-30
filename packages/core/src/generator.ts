@@ -133,6 +133,40 @@ function order(known: readonly Item[], learning: readonly Item[], rng: Rng): Ite
   return [warmUp, ...shuffle(rest, rng)];
 }
 
+/**
+ * How many items each pool gives. A pool with too few items gives all it has,
+ * and the other pool fills the gap, except in Just Play, which never adds
+ * Learning items and so returns a shorter session.
+ */
+export function fillSplit(
+  mode: SessionMode,
+  requested: Split,
+  available: Split,
+): { actual: Split; shortfall?: GenerateResult['shortfall'] } {
+  if (mode === 'just-play') {
+    const known = Math.min(requested.known, available.known);
+    return {
+      actual: { known, learning: 0 },
+      ...(available.known < requested.known
+        ? { shortfall: { status: 'known' as const, available: available.known } }
+        : {}),
+    };
+  }
+  const learningGap = Math.max(0, requested.learning - available.learning);
+  const knownGap = Math.max(0, requested.known - available.known);
+  const actual = {
+    known: Math.min(available.known, requested.known + learningGap),
+    learning: Math.min(available.learning, requested.learning + knownGap),
+  };
+  if (learningGap > 0) {
+    return { actual, shortfall: { status: 'learning', available: available.learning } };
+  }
+  if (knownGap > 0) {
+    return { actual, shortfall: { status: 'known', available: available.known } };
+  }
+  return { actual };
+}
+
 export function generateSession(input: GenerateInput): GenerateResult {
   const slotMinutes = input.slotMinutes ?? DEFAULT_SLOT_MINUTES;
   const slots = slotCount(input.lengthMinutes, slotMinutes);
@@ -140,18 +174,15 @@ export function generateSession(input: GenerateInput): GenerateResult {
   const rng = createRng(input.seed);
 
   const live = input.items.filter((i) => i.deletedAt === undefined);
-  const known = pick(
-    live.filter((i) => i.status === 'known'),
-    requested.known,
-    input,
-    rng,
-  );
-  const learning = pick(
-    live.filter((i) => i.status === 'learning'),
-    requested.learning,
-    input,
-    rng,
-  );
+  const knownPool = live.filter((i) => i.status === 'known');
+  const learningPool = live.filter((i) => i.status === 'learning');
+  const { actual, shortfall } = fillSplit(input.mode, requested, {
+    known: knownPool.length,
+    learning: learningPool.length,
+  });
+
+  const known = pick(knownPool, actual.known, input, rng);
+  const learning = pick(learningPool, actual.learning, input, rng);
 
   const plannedSeconds = slotMinutes * 60;
   const entries = order(known, learning, rng).map((item) => ({
@@ -159,9 +190,41 @@ export function generateSession(input: GenerateInput): GenerateResult {
     plannedSeconds,
   }));
 
-  return {
-    entries,
-    requested,
-    actual: { known: known.length, learning: learning.length },
-  };
+  return { entries, requested, actual, ...(shortfall ? { shortfall } : {}) };
+}
+
+export const MODE_LABELS: Readonly<Record<SessionMode, string>> = {
+  'just-play': 'Just Play',
+  practice: 'Practice',
+  challenge: 'Challenge',
+};
+
+const STATUS_WORDS: Readonly<Record<ItemStatus, string>> = { known: 'Known', learning: 'Learning' };
+
+const itemCount = (n: number, word?: string) =>
+  `${n} ${word === undefined ? '' : `${word} `}item${n === 1 ? '' : 's'}`;
+
+/**
+ * The Setup screen's note when the library is too small for the mode, e.g.
+ * "Only 1 Learning item. Challenge will be 67/33 today." Undefined when the
+ * session is as requested or empty (the empty state covers that).
+ */
+export function shortfallMessage(
+  result: GenerateResult,
+  mode: SessionMode,
+  slotMinutes = DEFAULT_SLOT_MINUTES,
+): string | undefined {
+  const { shortfall, entries, actual, requested } = result;
+  if (shortfall === undefined || entries.length === 0) return undefined;
+  const slots = requested.known + requested.learning;
+  const minutes = entries.length * slotMinutes;
+  const status = STATUS_WORDS[shortfall.status];
+  if (mode === 'just-play') {
+    return `Only ${itemCount(shortfall.available, status)}, so this session is ${minutes} minutes.`;
+  }
+  if (entries.length < slots) {
+    return `Only ${itemCount(entries.length)} in your library, so this session is ${minutes} minutes.`;
+  }
+  const knownPercent = Math.round((actual.known / entries.length) * 100);
+  return `Only ${itemCount(shortfall.available, status)}. ${MODE_LABELS[mode]} will be ${knownPercent}/${100 - knownPercent} today.`;
 }

@@ -147,7 +147,7 @@ Rules:
 
 1. **Slots.** `slots = floor(lengthMinutes / slotMinutes)`. With the default 5 minutes: 15 → 3, 30 → 6, 45 → 9, 60 → 12. Each entry gets `slotMinutes * 60` seconds.
 2. **Split.** `learning = round(slots × learningShare)`, `known = slots − learning`. Shares: Just Play 0, Practice 0.4, Challenge 0.8. Round half up. Example: Practice at 30 min gives 6 slots, 4 known and 2 learning.
-3. **Shortfall.** If a pool has fewer items than its slots, use all of that pool and fill the gap from the other pool. Report `shortfall` and the `actual` split. Exception: Just Play never adds Learning items, so it returns fewer entries when Known items run out.
+3. **Shortfall.** If a pool has fewer items than its slots, use all of that pool and fill the gap from the other pool. Report `shortfall` and the `actual` split. Exception: Just Play never adds Learning items, so it returns fewer entries when Known items run out. `shortfallMessage(result, mode)` gives the Setup screen's copy for it.
 4. **No repeats.** An item appears at most once per session. If the whole library is smaller than `slots`, return every eligible item.
 5. **Weighting.** Pick without replacement, weighted:
    - `days = whole days since lastPlayedAt`, or 30 if never played; capped at 30.
