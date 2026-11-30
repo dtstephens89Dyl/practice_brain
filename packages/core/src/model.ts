@@ -70,6 +70,8 @@ export interface Item extends RecordMeta {
   /** Latest pencil note, at most 60 characters. */
   lastNote?: string;
   score?: ScoreRef;
+  /** Hide the score in sessions until Peek (SES-11). Only set with a score. */
+  fromMemory?: boolean;
   /** Set when an entry is logged with any outcome except 'skipped'. */
   lastPlayedAt?: ISODate;
   /** When status last changed (for the Learning → Known KPI). */
@@ -121,6 +123,8 @@ export interface SessionEntry extends RecordMeta {
   warmUp?: boolean;
   /** Marked in the pencil note sheet: playing it felt tense (GEN-6). */
   tension?: boolean;
+  /** A from-memory item whose score was shown with Peek (SES-11). */
+  peeked?: boolean;
 }
 
 /** Fields the repository owns: callers never set these directly. */
