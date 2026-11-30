@@ -847,3 +847,40 @@
   margin: 0;
   color: var(--ink-soft);
 }
+
+/* PRG-8: Progress tab, one ruled row per item against its goal. */
+.progress__headline {
+  margin: 0;
+  font: 500 32px/1.2 var(--font-numbers);
+}
+
+.progress__table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__table th,
+.progress__table td {
+  padding: var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.progress__table thead th {
+  font: 500 14px/1.2 var(--font-numbers);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.progress__table .num {
+  text-align: right;
+  font-family: var(--font-numbers);
+}
+
+.progress__name {
+  font-weight: 600;
+}
