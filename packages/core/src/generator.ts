@@ -39,6 +39,8 @@ export interface Split {
 export interface GeneratedEntry {
   itemId: UUID;
   plannedSeconds: number;
+  /** Position 0 when it is a Known item: played at 70% tempo (GEN-6). */
+  warmUp?: true;
 }
 
 export interface GenerateResult {
@@ -185,9 +187,10 @@ export function generateSession(input: GenerateInput): GenerateResult {
   const learning = pick(learningPool, actual.learning, input, rng);
 
   const plannedSeconds = slotMinutes * 60;
-  const entries = order(known, learning, rng).map((item) => ({
+  const entries: GeneratedEntry[] = order(known, learning, rng).map((item, position) => ({
     itemId: item.id,
     plannedSeconds,
+    ...(position === 0 && item.status === 'known' ? { warmUp: true as const } : {}),
   }));
 
   return { entries, requested, actual, ...(shortfall ? { shortfall } : {}) };

@@ -74,6 +74,11 @@
   font: 600 64px/1.05 var(--font-names);
 }
 
+.session__warmup {
+  margin: 0;
+  font-size: 22px;
+}
+
 .session__focus {
   margin: 0;
   font: 500 28px/1.25 var(--font-interface);

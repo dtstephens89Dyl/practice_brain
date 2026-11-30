@@ -156,6 +156,7 @@ A session moves through eight states. Each one has exactly one primary action, a
 | Time up | Timer turns `--learning` with one soft pulse; optional single click sound; log keys lift to full contrast | Pick a log key | Logging |
 | Logging | Pressed key stays down; tempo nudge and "+ note" appear for 4 seconds, then it moves on by itself | Nothing needed | Up next |
 | Up next | Sheet slides left (250 ms); next item comes in from the right; the key pill shows the new key | Start item | Ready |
+| Break | 45 and 60 minute sessions only, once, after the middle item: "Break. Shake out your hands." with a 2:00 countdown in the timer zone and Up next below | Skip break (Space, Page Down) | Ready |
 | Paused | Page dims to 40%; "paused" written in pencil over the timer | Resume (Space) | Playing |
 | Wrap-up | Sheet becomes a summary: minutes, tempo gains, items ready to mark Known, stale items it will favour next time | Save and finish | Home |
 
