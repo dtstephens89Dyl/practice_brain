@@ -521,7 +521,7 @@
 /* Week boxes: seven ruled boxes, ticked in pencil (design bible, KPIs). */
 .week__days {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: var(--space-2) 0;
   padding: 0;
   list-style: none;
@@ -537,13 +537,13 @@
 .week__box {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--rule);
   border-bottom: 2px solid var(--ink-soft);
   background: var(--sheet);
   color: var(--pencil);
-  font: 600 28px/1 var(--font-notes);
+  font: 600 24px/1 var(--font-notes);
 }
 
 .week__name {

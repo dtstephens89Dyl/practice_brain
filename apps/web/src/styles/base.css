@@ -111,12 +111,6 @@ h2 {
   gap: var(--space-3);
 }
 
-.kpis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
 .ready {
   display: grid;
   gap: var(--space-3);
@@ -138,4 +132,33 @@ h2 {
 
 .ready__name {
   font: 600 22px/1.2 var(--font-names);
+}
+
+.home__start {
+  min-width: 240px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.balance__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  font: 500 22px/1.2 var(--font-numbers);
+}
+
+.balance__known {
+  color: var(--known);
+}
+
+.balance .balance__stale {
+  justify-self: start;
+  color: var(--alert);
+  font: 500 22px/1.2 var(--font-numbers);
 }

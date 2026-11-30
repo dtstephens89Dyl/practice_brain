@@ -66,6 +66,7 @@ describe('core public API', () => {
       'itemWeight',
       'knownMoves',
       'latestOutcomes',
+      'libraryBalance',
       'nailedSuggestion',
       'nextTimestamp',
       'normalizeItem',

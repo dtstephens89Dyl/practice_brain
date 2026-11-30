@@ -1,4 +1,5 @@
 import type { Item, Session, SessionEntry, UUID } from './model';
+import { isStale } from './staleness';
 
 /** Midnight local time on the Monday of `now`'s ISO week. */
 export function weekStart(now: Date): Date {
@@ -190,3 +191,22 @@ export function readyToMarkKnown<
 
 /** The prompt shown beside a ready item (design bible voice). */
 export const READY_PROMPT = 'Ready to mark Known? 3 sessions at goal.';
+
+export interface LibraryBalance {
+  known: number;
+  learning: number;
+  stale: number;
+}
+
+/** Counts of Known, Learning and stale items in the library (deleted items left out). */
+export function libraryBalance(
+  items: readonly Pick<Item, 'status' | 'lastPlayedAt' | 'deletedAt'>[],
+  now: Date,
+): LibraryBalance {
+  const live = items.filter((i) => i.deletedAt === undefined);
+  return {
+    known: live.filter((i) => i.status === 'known').length,
+    learning: live.filter((i) => i.status === 'learning').length,
+    stale: live.filter((i) => isStale(i, now)).length,
+  };
+}

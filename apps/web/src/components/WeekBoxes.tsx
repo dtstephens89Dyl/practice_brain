@@ -6,7 +6,7 @@ import { WEEK_DAYS } from '@practice-brain/core';
  */
 export function WeekBoxes({ days, count }: { days: readonly boolean[]; count: number }) {
   return (
-    <section className="week" aria-labelledby="week-heading">
+    <section className="sheet kpi week" aria-labelledby="week-heading">
       <h2 id="week-heading" className="label">
         This week
       </h2>
