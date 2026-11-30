@@ -1,4 +1,10 @@
-import { daysSincePlayed, type Item, type NewItem } from '@practice-brain/core';
+import {
+  daysSincePlayed,
+  otherStatus,
+  statusPatch,
+  type Item,
+  type NewItem,
+} from '@practice-brain/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -8,13 +14,20 @@ import { ItemEditor } from './ItemEditor';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
 
-function tempoText(item: Item) {
+function tempoText(item: Item, onSetGoal?: () => void) {
   const now = item.tempo === undefined ? '—' : String(item.tempo);
   if (item.targetTempo !== undefined) return <>{`${now} / ${item.targetTempo} bpm`}</>;
   return (
     <>
       {`${now} bpm `}
-      {item.status === 'learning' && <span className="muted">no goal</span>}
+      {item.status === 'learning' &&
+        (onSetGoal === undefined ? (
+          <span className="muted">no goal</span>
+        ) : (
+          <button type="button" className="link" onClick={onSetGoal}>
+            Set a goal tempo?
+          </button>
+        ))}
     </>
   );
 }
@@ -32,6 +45,8 @@ export function Library() {
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const [confirming, setConfirming] = useState(false);
   const [removed, setRemoved] = useState<Item | null>(null);
+  /** Items just switched to Learning without a goal: their row asks for one. */
+  const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());
   const dismissToast = useCallback(() => setRemoved(null), []);
   const cancelRemove = useCallback(() => setConfirming(false), []);
 
@@ -54,13 +69,26 @@ export function Library() {
     setMode({ kind: 'list' });
   }
 
-  async function save(id: string, item: NewItem) {
+  async function toggleStatus(item: Item) {
+    const next = otherStatus(item.status);
+    await repositories.items.update(item.id, statusPatch(item, next, now()));
+    setAskGoal((ids) => {
+      const out = new Set(ids);
+      if (next === 'learning' && item.targetTempo === undefined) out.add(item.id);
+      else out.delete(item.id);
+      return out;
+    });
+    reload();
+  }
+
+  async function save(original: Item, item: NewItem) {
     // Fields the form can clear are sent as undefined so the update removes them.
-    await repositories.items.update(id, {
+    await repositories.items.update(original.id, {
       currentKey: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,
+      ...statusPatch(original, item.status, now()),
     });
     reload();
     setMode({ kind: 'list' });
@@ -87,7 +115,7 @@ export function Library() {
         <ItemEditor
           title="Edit item"
           initial={item}
-          onSave={(next) => save(item.id, next)}
+          onSave={(next) => save(item, next)}
           onCancel={() => setMode({ kind: 'list' })}
           onRemove={() => setConfirming(true)}
         />
@@ -136,8 +164,13 @@ export function Library() {
               >
                 {item.name}
               </button>
-              <StatusChip status={item.status} />
-              <span className="library__tempo">{tempoText(item)}</span>
+              <StatusChip status={item.status} onToggle={() => void toggleStatus(item)} />
+              <span className="library__tempo">
+                {tempoText(
+                  item,
+                  askGoal.has(item.id) ? () => setMode({ kind: 'edit', item }) : undefined,
+                )}
+              </span>
               <span className="library__played">{playedText(item, today)}</span>
             </li>
           ))}

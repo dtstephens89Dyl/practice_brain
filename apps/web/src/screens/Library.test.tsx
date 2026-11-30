@@ -206,3 +206,46 @@ describe('Library: remove an item', () => {
     }
   });
 });
+
+describe('Library: switch between Known and Learning', () => {
+  it('tapping the chip switches Learning to Known', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const item = await services.repositories.items.create({
+      name: 'Minor blues lick',
+      type: 'lick',
+      status: 'learning',
+      keys: [],
+      tempo: 90,
+      targetTempo: 100,
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Learning' }));
+
+    expect(await screen.findByRole('button', { name: 'Known' })).toHaveClass('chip--known');
+    const saved = await services.repositories.items.get(item.id);
+    expect(saved?.status).toBe('known');
+    expect(saved?.statusChangedAt).toBe('2026-11-30T09:00:00.000Z');
+  });
+
+  it('asks for a goal when an item becomes Learning without one', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    await services.repositories.items.create({
+      name: 'Spider exercise',
+      type: 'exercise',
+      status: 'known',
+      keys: [],
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Known' }));
+    await user.click(await screen.findByRole('button', { name: 'Set a goal tempo?' }));
+
+    expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '◐ Learning' })).toBeChecked();
+  });
+});

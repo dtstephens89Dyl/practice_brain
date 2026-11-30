@@ -41,6 +41,7 @@ describe('core public API', () => {
       'latestOutcomes',
       'nextTimestamp',
       'normalizeItem',
+      'otherStatus',
       'shortfallMessage',
       'shuffle',
       'slotCount',
@@ -49,6 +50,7 @@ describe('core public API', () => {
       'stampNew',
       'stampRestore',
       'stampUpdate',
+      'statusPatch',
       'validateItem',
     ]);
     expect(core.APP_NAME).toBe('Practice Brain');

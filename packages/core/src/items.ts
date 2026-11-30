@@ -1,7 +1,7 @@
 /**
  * Library item rules: validation and defaults for the item form.
  */
-import type { NewItem } from './model';
+import type { Item, ItemPatch, ItemStatus, NewItem } from './model';
 
 export const MIN_TEMPO = 20;
 export const MAX_TEMPO = 400;
@@ -53,3 +53,15 @@ export function normalizeItem<T extends NewItem>(item: T): T {
   if (out.currentKey === undefined) delete out.currentKey;
   return out;
 }
+
+/**
+ * The patch for a status change: the new status and `statusChangedAt = now`
+ * (for the Learning → Known KPI). Empty when the status is unchanged.
+ */
+export function statusPatch(item: Pick<Item, 'status'>, status: ItemStatus, now: Date): ItemPatch {
+  if (item.status === status) return {};
+  return { status, statusChangedAt: now.toISOString() };
+}
+
+export const otherStatus = (status: ItemStatus): ItemStatus =>
+  status === 'known' ? 'learning' : 'known';
