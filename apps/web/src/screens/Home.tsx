@@ -8,6 +8,9 @@ import {
   knownMoves,
   lastNextTime,
   libraryBalance,
+  practiceSeconds,
+  practiceSecondsThisWeek,
+  practiceTimeLabel,
   practisedDaysThisWeek,
   readyToMarkKnown,
   resumePrompt,
@@ -126,7 +129,15 @@ export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) 
             <WeekBoxes
               days={practisedDaysThisWeek(records.sessions, at)}
               count={sessionsThisWeek(records.sessions, at)}
-            />
+            >
+              {/* PRG-6: the hours adding up, this week and all time. */}
+              <p className="practice-time__week">
+                {practiceTimeLabel(practiceSecondsThisWeek(records.entries, at))} this week
+              </p>
+              <p className="practice-time__total">
+                {practiceTimeLabel(practiceSeconds(records.entries))} practised
+              </p>
+            </WeekBoxes>
             <KpiTile
               label={`Tempo gains, ${TEMPO_PERIOD_DAYS} days`}
               value={`${gainLabel(gain)} bpm`}

@@ -22,6 +22,7 @@ export * from './logging';
 export * from './tempo';
 export * from './resume';
 export * from './progress';
+export * from './practiceTime';
 export * from './wrapup';
 export * from './scoreFiles';
 export * from './scales';

@@ -145,6 +145,16 @@ h2 {
   gap: var(--space-4);
 }
 
+.practice-time__week,
+.practice-time__total {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-time__total {
+  color: var(--ink-soft);
+}
+
 .balance__counts {
   display: flex;
   flex-wrap: wrap;
