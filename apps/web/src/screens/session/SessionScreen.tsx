@@ -17,6 +17,7 @@ import {
   firstUnloggedIndex,
   tempoHistory,
   cleanTempo,
+  cleanSpotNote,
   initialSessionState,
   nailedSuggestion,
   nudgeTempo,
@@ -193,6 +194,8 @@ function RunningSession({
   /** The item was marked Tension the last time it was played (GEN-6). */
   const tense = item !== undefined && hadTension(history, item.id, session.id);
   const clean = item === undefined ? undefined : cleanTempo(history, item.id);
+  /** NOT-8: one of this item's spots was marked Known since it was last played. */
+  const spotNote = item === undefined ? undefined : cleanSpotNote(item);
   /** GEN-6: one break after the middle item of a 45- or 60-minute session. */
   const onBreak =
     state.phase === 'up-next' &&
@@ -587,6 +590,8 @@ function RunningSession({
               <p className="pencil-note">{suggestion}</p>
             ) : tense ? (
               <p className="pencil-note">{TENSION_REMINDER}</p>
+            ) : spotNote !== undefined ? (
+              <p className="pencil-note">{spotNote}</p>
             ) : (
               item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
             )}

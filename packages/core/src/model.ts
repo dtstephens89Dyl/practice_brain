@@ -88,6 +88,8 @@ export interface Item extends RecordMeta {
   parentId?: UUID;
   /** NOT-6: the bars of the parent's score this spot covers. */
   bars?: SpotBars;
+  /** NOT-8: spots marked Known since this item was last logged; its next session says so once. */
+  cleanSpots?: SpotBars[];
   /** Set when an entry is logged with any outcome except 'skipped'. */
   lastPlayedAt?: ISODate;
   /** When status last changed (for the Learning → Known KPI). */

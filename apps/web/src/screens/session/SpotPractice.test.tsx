@@ -89,8 +89,9 @@ describe('Practise a spot', () => {
     await waitFor(() => expect(api.tex).toHaveBeenCalled());
     expect(api.playbackRange).toEqual({ startTick: 8 * BAR_TICKS, endTick: 12 * BAR_TICKS });
     expect(api.isLooping).toBe(true);
-    // At the spot's tempo (100 bpm, written at 120).
-    expect(api.playbackSpeed).toBeCloseTo(100 / 120);
+    // At the spot's tempo (100 bpm, written at 120). The speed follows the
+    // loaded score's tempo in a later effect, so wait for it.
+    await waitFor(() => expect(api.playbackSpeed).toBeCloseTo(100 / 120));
 
     const play = screen.getByRole('button', { name: 'Play' });
     await waitFor(() => expect(play).toBeEnabled());

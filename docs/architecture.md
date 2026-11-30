@@ -83,6 +83,7 @@ interface Item {
   fromMemory?: boolean;      // hide the score in sessions until Peek (SES-11); dropped without a score
   parentId?: UUID;           // a problem spot's parent item (NOT-6)
   bars?: { start: number; end: number }; // a spot's bars of the parent's score, 1-based, inclusive
+  cleanSpots?: { start: number; end: number }[]; // spots marked Known since this item was last logged (NOT-8)
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
   statusChangedAt?: ISODate; // when status last changed (for Learning → Known KPI)
   createdAt: ISODate;
@@ -230,6 +231,8 @@ Rotating keys (GEN-7): a session entry is played in the item's key when the sess
 Problem spots (NOT-6, `spots.ts`): a saved item with an alphaTex or file score offers "Make a spot" on its Score tab, with Start bar and End bar pickers that dragging across bars on the score also fills (`ScoreView`'s `onBars`, from alphaTab's beat mouse events). `makeSpot(parent, bars)` gives a Learning item of the parent's type named "Song name · bars 9–12", with `parentId`, `bars`, the parent's keys, current key, tonality, genre, tags, score and target, and a tempo 20% below the parent's. The library lists spots under their parent (`nestSpots`). Removing a parent with spots asks whether to remove them too; Undo restores everything removed. A score file stays stored while any item (a spot) still links to it.
 
 In a session (NOT-7) a spot's score draws only its bars (alphaTab `display.startBar` and `barCount`), and Play loops them (`playbackRange` from the bars' start ticks, `isLooping`) at the spot's tempo until Stop or a log. The generator treats spots as ordinary items in their status pool.
+
+Back into context (NOT-8): a spot ready to mark Known (PRG-5's rule) shows on the wrap-up as "Bars 9–12 are clean at goal. Play them in the full song next time." (`spotCleanLine`) with Mark Known. Marking a spot Known anywhere (`markItemKnown` in `apps/web/src/app/markKnown.ts`) adds its bars to the parent's `cleanSpots`; the parent's next session shows "Spot clean: bars 9–12" in its note zone, and logging the parent with any outcome except Skipped clears it, so it shows once.
 
 From memory (SES-11): the Score tab offers "Play from memory" once the item has a score. In a session such an item's score area says "From memory" with a Peek key (P); Peek shows the score for the rest of the entry and marks the entry `peeked`. `fromMemoryCount(items, entries)` in core gives "From memory: 5 of 8" for the Progress tab (PRG-9): items set to from memory, and those whose latest played entry (skips ignored) was Nailed or Done without a peek.
 

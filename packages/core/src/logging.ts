@@ -25,6 +25,8 @@ export function applyOutcome(
   if (entry.note !== undefined && entry.note.trim() !== '') next.lastNote = entry.note.trim();
   if (entry.outcome === undefined || entry.outcome === 'skipped') return next;
   next.lastPlayedAt = now.toISOString();
+  // NOT-8: "Spot clean" shows in one session only.
+  delete next.cleanSpots;
   // GEN-8: the review interval stretches or shrinks, and the item is due again after it.
   next.intervalDays = nextInterval(item, entry.outcome);
   next.dueAt = dueAfter(now, next.intervalDays);
@@ -40,7 +42,10 @@ export function outcomePatch(
   item: Item,
   entry: Pick<SessionEntry, 'outcome' | 'tempoEnd' | 'key' | 'note' | 'warmUp'>,
   now: Date,
-): Pick<Item, 'lastPlayedAt' | 'tempo' | 'currentKey' | 'lastNote' | 'intervalDays' | 'dueAt'> {
+): Pick<
+  Item,
+  'lastPlayedAt' | 'tempo' | 'currentKey' | 'lastNote' | 'intervalDays' | 'dueAt' | 'cleanSpots'
+> {
   const next = applyOutcome(item, entry, now);
   return {
     lastPlayedAt: next.lastPlayedAt,
@@ -49,6 +54,7 @@ export function outcomePatch(
     lastNote: next.lastNote,
     intervalDays: next.intervalDays,
     dueAt: next.dueAt,
+    cleanSpots: next.cleanSpots,
   };
 }
 
