@@ -47,7 +47,9 @@ Use npm workspaces. `apps/web` depends on `@practice-brain/core`.
 2. **Server-ready IDs and timestamps.** Every record has `id` (UUID v4 from `crypto.randomUUID()`), `createdAt` and `updatedAt` (ISO 8601 UTC strings). Every write sets `updatedAt`. Deletes are soft: set `deletedAt`, and repositories hide deleted records by default.
 3. **Simple tables.** Three tables (`items`, `sessions`, `sessionEntries`) that map one to one onto Postgres. No nested arrays of records; plain arrays of strings (keys, tags) are fine. Score files are stored as blobs in a separate `scoreFiles` table keyed by item id, ready to move to Supabase Storage.
 
-Later sync rule: last write wins, compared on `updatedAt`.
+Later sync rule: last write wins, compared on `updatedAt`. Repositories make `updatedAt` strictly increase on every write (at least 1 ms after the previous value), so two quick writes never tie.
+
+Where it lives: the interfaces (`ItemRepository`, `SessionRepository`) and an in-memory implementation are in `packages/core/src/repository.ts` and `memory-repository.ts`, with the clock and UUID generator injected. The Dexie implementation is in `apps/web/src/data/`. Both pass the same contract suite (`apps/web/src/data/repository-contract.ts`); a Supabase implementation must pass it too.
 
 ## Data model
 
