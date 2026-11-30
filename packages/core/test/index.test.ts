@@ -14,6 +14,7 @@ describe('core public API', () => {
     expect(Object.keys(core).sort()).toEqual([
       'APP_NAME',
       'DEFAULT_SLOT_MINUTES',
+      'FAVOUR_NEXT_LIMIT',
       'ITEM_MESSAGES',
       'ITEM_STATUSES',
       'ITEM_TYPES',
@@ -26,6 +27,7 @@ describe('core public API', () => {
       'NEVER_PLAYED_DAYS',
       'NOTE_MAX_LENGTH',
       'OVERTIME_AFTER_MS',
+      'READY_SESSIONS',
       'RecordNotFoundError',
       'SESSION_LENGTHS',
       'SESSION_MODES',
@@ -53,6 +55,7 @@ describe('core public API', () => {
       'generateSession',
       'hasErrors',
       'initialSessionState',
+      'isReadyToMarkKnown',
       'isStale',
       'isStaleSession',
       'itemWeight',
@@ -66,6 +69,7 @@ describe('core public API', () => {
       'remainingMs',
       'resumePrompt',
       'sessionReducer',
+      'sessionsThisWeek',
       'shortfallMessage',
       'shuffle',
       'slotCount',
@@ -76,8 +80,11 @@ describe('core public API', () => {
       'stampRestore',
       'stampUpdate',
       'statusPatch',
+      'tempoGainLine',
       'timerReading',
       'validateItem',
+      'weekStart',
+      'wrapUpSummary',
     ]);
     expect(core.APP_NAME).toBe('Practice Brain');
   });
