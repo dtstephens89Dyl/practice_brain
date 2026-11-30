@@ -1,5 +1,7 @@
 import {
   READY_PROMPT,
+  pinSuggestion,
+  playedItems,
   statusPatch,
   tempoGainLine,
   wrapUpSummary,
@@ -10,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useServices } from '../../app/AppContext';
 import { StatusChip } from '../../components/StatusChip';
+import { Reflection } from './Reflection';
 
 /**
  * The wrap-up sheet: minutes played, tempo gains, items ready to mark Known
@@ -20,6 +23,7 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
   const { repositories, now } = useServices();
   const [summary, setSummary] = useState<WrapUpSummary>();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [played, setPlayed] = useState<{ items: Item[]; suggested?: string }>({ items: [] });
 
   useEffect(() => {
     let live = true;
@@ -30,7 +34,9 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
         repositories.sessions.listAllEntries(),
         repositories.items.list({ includeDeleted: true }),
       ]);
-      if (live) setSummary(wrapUpSummary({ entries, allEntries, items, now: now() }));
+      if (!live) return;
+      setSummary(wrapUpSummary({ entries, allEntries, items, now: now() }));
+      setPlayed({ items: playedItems(entries, items), suggested: pinSuggestion(entries) });
     })();
     return () => {
       live = false;
@@ -102,6 +108,8 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
           <p className="wrapup__stale">{summary.favourNext.map((i) => i.name).join(' · ')}</p>
         </section>
       )}
+
+      <Reflection session={session} items={played.items} suggestedItemId={played.suggested} />
     </div>
   );
 }

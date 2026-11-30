@@ -6,6 +6,7 @@ import {
   findResumable,
   gainLabel,
   knownMoves,
+  lastNextTime,
   libraryBalance,
   practisedDaysThisWeek,
   readyToMarkKnown,
@@ -86,10 +87,12 @@ export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) 
   const ready = records === undefined ? [] : readyToMarkKnown(records.items, records.entries);
   const gain = records === undefined ? 0 : totalTempoGain(records.items, records.entries, at);
   const balance = libraryBalance(records?.items ?? [], at);
+  const lastTime = records === undefined ? undefined : lastNextTime(records.sessions);
 
   return (
     <main className="home">
       <h1>{APP_NAME}</h1>
+      {lastTime !== undefined && <p className="pencil-note home__last-time">Last time: work on {lastTime}</p>}
       <div>
         {/* One primary key per screen: Resume takes it while a session waits. */}
         <button
