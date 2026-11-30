@@ -1,4 +1,5 @@
 import {
+  FOCUS_MAX_LENGTH,
   ITEM_TYPES,
   KEYS,
   SCALE_DEFAULT_KEYS,
@@ -62,6 +63,7 @@ interface FormValues {
   /** Songs only; '' until chosen. */
   tonality: Tonality | '';
   genre: string;
+  focus: string;
   tempo: string;
   targetTempo: string;
   /** Stored form: lowercase, trimmed. */
@@ -84,6 +86,7 @@ const EMPTY: FormValues = {
   currentKey: '',
   tonality: '',
   genre: '',
+  focus: '',
   tempo: '',
   targetTempo: '',
   tags: [],
@@ -109,6 +112,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     currentKey: item.currentKey === undefined ? '' : readKey(item.currentKey),
     tonality: item.tonality ?? '',
     genre: item.genre ?? '',
+    focus: item.focus ?? '',
     tempo: item.tempo?.toString() ?? '',
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: cleanTags(item.tags ?? []),
@@ -141,6 +145,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     currentKey: v.currentKey === '' ? undefined : v.currentKey,
     tonality: v.type === 'song' && v.tonality !== '' ? v.tonality : undefined,
     genre: v.genre,
+    focus: v.focus,
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
@@ -366,6 +371,21 @@ export function ItemEditor({
                 {...field('name')}
               />
               {error('name')}
+            </div>
+
+            <div className="field">
+              <label htmlFor={`${id}-focus`}>Focus</label>
+              <input
+                id={`${id}-focus`}
+                value={values.focus}
+                maxLength={FOCUS_MAX_LENGTH}
+                onChange={(e) => set('focus', e.target.value.slice(0, FOCUS_MAX_LENGTH))}
+                placeholder="Even 16ths across the string change"
+                aria-describedby={`${id}-focus-hint`}
+              />
+              <p className="editor__hint" id={`${id}-focus-hint`}>
+                What should it sound like? e.g. Even 16ths across the string change.
+              </p>
             </div>
 
             <div className="editor__row">

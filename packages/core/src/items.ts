@@ -9,6 +9,7 @@ import type { Item, ItemPatch, ItemStatus, NewItem } from './model';
 export const MIN_TEMPO = 20;
 export const MAX_TEMPO = 400;
 export const NOTE_MAX_LENGTH = 60;
+export const FOCUS_MAX_LENGTH = 80;
 
 export const ITEM_MESSAGES = {
   nameRequired: 'Give it a name.',
@@ -63,6 +64,9 @@ export function normalizeItem<T extends NewItem>(item: T): T {
         : keys[0];
   const out: T = { ...item, name: item.name.trim(), keys, tags, currentKey };
   if (out.currentKey === undefined) delete out.currentKey;
+  const focus = out.focus?.trim().replace(/\s+/g, ' ').slice(0, FOCUS_MAX_LENGTH) ?? '';
+  if (focus === '') delete out.focus;
+  else out.focus = focus;
   const genre = cleanGenre(out.genre);
   if (genre === undefined) delete out.genre;
   else out.genre = genre;

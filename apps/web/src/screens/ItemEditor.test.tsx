@@ -136,3 +136,17 @@ describe('Item editor: scale keys (LIB-10)', () => {
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ keys: ['D', 'A'] });
   });
 });
+
+describe('Item editor: focus (SES-9)', () => {
+  it('every item has an optional focus of up to 80 characters', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor();
+    await user.type(screen.getByLabelText('Name'), 'Spider');
+    const focus = screen.getByLabelText('Focus');
+    expect(focus).toHaveAttribute('maxLength', '80');
+    expect(screen.getByText('What should it sound like? e.g. Even 16ths across the string change.')).toBeInTheDocument();
+    await user.type(focus, '  Even 16ths  ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ focus: 'Even 16ths' });
+  });
+});

@@ -165,6 +165,8 @@ function RunningSession({
   /** The item as it was when the session loaded, for tempoStart. */
   const original = entry === undefined ? undefined : loadedItems.get(entry.itemId);
   const tempo = tempos.has(state.index) ? tempos.get(state.index) : original?.tempo;
+  /** The focus this entry is played with: the item's focus when the session loaded. */
+  const focus = original?.focus;
   const canNudge =
     state.phase === 'ready' ||
     state.phase === 'playing' ||
@@ -199,6 +201,7 @@ function RunningSession({
         key: item.currentKey,
         tempoStart: original?.tempo,
         tempoEnd: tempo,
+        ...(focus === undefined ? {} : { focus }),
       },
       atMs,
     );
@@ -249,6 +252,18 @@ function RunningSession({
       (async () => {
         await repositories.sessions.updateEntry(entry.id, { note: text });
         const next = await repositories.items.update(item.id, { lastNote: text });
+        setItems((m) => new Map(m).set(next.id, next));
+      })(),
+    );
+  }
+
+  /** SES-9: the note becomes the item's focus from its next entry on. */
+  function noteToFocus() {
+    const text = notes.get(state.index);
+    if (text === undefined || item === undefined) return;
+    track(
+      (async () => {
+        const next = await repositories.items.update(item.id, { focus: text });
         setItems((m) => new Map(m).set(next.id, next));
       })(),
     );
@@ -415,6 +430,7 @@ function RunningSession({
           <article className="sheet session__sheet" aria-label="Item">
             {item !== undefined && <StatusChip status={item.status} />}
             <h1 className="session__name">{item?.name}</h1>
+            {focus !== undefined && <p className="session__focus">{focus}</p>}
             {item?.currentKey !== undefined && (
               <p className="session__key">Key {keyLabel(item)}</p>
             )}
@@ -450,6 +466,16 @@ function RunningSession({
             {canNote && !noteOpen && (
               <button type="button" className="link session__add-note" onClick={openNote}>
                 {notes.has(state.index) ? 'Edit note' : '+ note'}
+              </button>
+            )}
+            {canNote && !noteOpen && notes.has(state.index) && (
+              <button
+                type="button"
+                className="link session__add-note"
+                disabled={item?.focus === notes.get(state.index)}
+                onClick={noteToFocus}
+              >
+                {item?.focus === notes.get(state.index) ? 'Next focus set' : 'Use as next focus'}
               </button>
             )}
             {score !== undefined && !scoreOpen && scoreToggle}

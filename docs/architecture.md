@@ -74,6 +74,7 @@ interface Item {
   targetTempo?: number;      // goal bpm; expected for Learning items
   genre?: string;            // one style, first letter capitalised (LIB-9); suggestions are used genres, then GENRES in core
   tags: string[];            // technique tags, lowercase, trimmed, no repeats (LIB-8); presets are TECHNIQUE_TAGS in core
+  focus?: string;            // one specific target, ≤ 80 chars (SES-9); shown under the name in a session
   lastNote?: string;         // latest pencil note, ≤ 60 chars
   score?: ScoreRef;          // optional notation attachment
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
@@ -118,6 +119,7 @@ interface SessionEntry {
   tempoStart?: number;       // item tempo when the entry began
   tempoEnd?: number;         // tempo after nudges
   note?: string;             // pencil note written during this entry
+  focus?: string;            // the item's focus when this entry was played (SES-9)
   createdAt: ISODate;
   updatedAt: ISODate;
   deletedAt?: ISODate;
