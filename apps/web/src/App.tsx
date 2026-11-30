@@ -26,6 +26,14 @@ export function App({ services }: { services?: AppServices }) {
   );
   const [screen, setScreen] = useState<Screen>('home');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  /** Open the session at its wrap-up (ended from Home). */
+  const [wrapUp, setWrapUp] = useState(false);
+
+  function openSession(id: string, atWrapUp: boolean) {
+    setSessionId(id);
+    setWrapUp(atWrapUp);
+    setScreen('practice');
+  }
 
   return (
     <ThemeProvider>
@@ -48,13 +56,19 @@ export function App({ services }: { services?: AppServices }) {
             ))}
           </nav>
         )}
-        {screen === 'home' && <Home />}
+        {screen === 'home' && (
+          <Home
+            onResume={(id) => openSession(id, false)}
+            onWrapUp={(id) => openSession(id, true)}
+          />
+        )}
         {screen === 'practice' &&
           (sessionId === null ? (
-            <Setup onStarted={setSessionId} />
+            <Setup onStarted={(id) => openSession(id, false)} />
           ) : (
             <SessionScreen
               sessionId={sessionId}
+              wrapUp={wrapUp}
               onExit={() => {
                 setSessionId(null);
                 setScreen('home');

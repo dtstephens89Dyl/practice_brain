@@ -20,3 +20,4 @@ export * from './library';
 export * from './session';
 export * from './logging';
 export * from './tempo';
+export * from './resume';

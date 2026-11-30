@@ -180,3 +180,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 ## Session state machine (core)
 
 `sessionReducer(state, event)` in `packages/core/src/session.ts` drives the session screen. Phases: `ready`, `playing`, `time-up`, `logging`, `up-next`, `paused`, `wrap-up`. Events that touch the clock carry their own timestamp (`at`, epoch ms), and the item timer is stored as time already run plus the start of the current stretch, so the countdown is computed from timestamps and stays right when the tab is in the background. Pause remembers the phase it came from and resume returns to it. The screen schedules the 4-second Logging hold and the once-a-second redraw; the reducer only decides transitions.
+
+## Resume rules (core)
+
+In `packages/core/src/resume.ts`. When the app opens, `findResumable(sessions, now)` ends every in-progress session that started more than 12 hours ago and returns the latest remaining one, with the index of its first unlogged entry (`firstUnloggedIndex`). Ending early, from Home or automatically, uses `endStatus`: `completed` if any entry has an outcome, else `abandoned`, and sets `endedAt`.
