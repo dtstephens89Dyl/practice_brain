@@ -78,10 +78,12 @@ interface ItemEditorProps {
   initial?: NewItem;
   onSave: (item: NewItem) => Promise<void> | void;
   onCancel: () => void;
+  /** Shown when editing: asks to remove the item. */
+  onRemove?: () => void;
 }
 
 /** Add or edit an item. Validation follows LIB-1; errors keep the form open. */
-export function ItemEditor({ title, initial, onSave, onCancel }: ItemEditorProps) {
+export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemEditorProps) {
   const [values, setValues] = useState<FormValues>(() => toFormValues(initial));
   const [errors, setErrors] = useState<ItemErrors>({});
   const [saving, setSaving] = useState(false);
@@ -238,6 +240,11 @@ export function ItemEditor({ title, initial, onSave, onCancel }: ItemEditorProps
       </div>
 
       <div className="editor__actions">
+        {onRemove !== undefined && (
+          <button type="button" className="key key--quiet editor__remove" onClick={onRemove}>
+            Remove
+          </button>
+        )}
         <button type="button" className="key" onClick={onCancel}>
           Cancel
         </button>
