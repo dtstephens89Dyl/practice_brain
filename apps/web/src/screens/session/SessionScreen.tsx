@@ -16,7 +16,7 @@ import {
   type SessionEntry,
   type SessionEntryPatch,
 } from '@practice-brain/core';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useServices } from '../../app/AppContext';
 import { useWakeLock } from '../../app/wakeLock';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -306,12 +306,14 @@ function RunningSession({
     if (handled) e.preventDefault();
   }
 
-  // Keep the window listener pointed at this render's handler.
+  // Keep the window listener pointed at this render's handler. Layout effects
+  // run as the screen commits, so a key pressed the moment it appears (or right
+  // after a state change) is never missed or sent to a stale handler.
   const keyHandler = useRef(onKey);
-  useEffect(() => {
+  useLayoutEffect(() => {
     keyHandler.current = onKey;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const listener = (e: KeyboardEvent) => keyHandler.current(e);
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
