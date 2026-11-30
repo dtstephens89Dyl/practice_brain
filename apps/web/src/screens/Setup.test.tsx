@@ -60,6 +60,7 @@ describe('Setup: choose mode and length', () => {
     expect(JSON.parse(localStorage.getItem(SETUP_STORAGE_KEY) ?? '{}')).toEqual({
       mode: 'challenge',
       lengthMinutes: 15,
+      filters: {},
     });
 
     document.body.innerHTML = '';

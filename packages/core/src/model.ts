@@ -92,6 +92,14 @@ export type SessionLength = 15 | 30 | 45 | 60;
 export const SESSION_MODES: readonly SessionMode[] = ['just-play', 'practice', 'challenge', 'mix'];
 export const SESSION_LENGTHS: readonly SessionLength[] = [15, 30, 45, 60];
 
+/** Setup's filter rows (GEN-10): genres, technique tags and keys. */
+export interface SessionFilters {
+  genres?: string[];
+  /** Technique tags. */
+  tags?: string[];
+  keys?: string[];
+}
+
 export interface Session extends RecordMeta {
   mode: SessionMode;
   lengthMinutes: SessionLength;
@@ -102,6 +110,8 @@ export interface Session extends RecordMeta {
   endedAt?: ISODate;
   /** The two-line wrap-up (SES-10): each answer at most 80 characters. */
   reflection?: { better?: string; next?: string };
+  /** The filters the session was built with (GEN-10); unset = whole library. */
+  filters?: SessionFilters;
 }
 
 export type Outcome = 'nailed' | 'done' | 'struggled' | 'skipped';

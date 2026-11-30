@@ -522,6 +522,12 @@
   min-width: 96px;
 }
 
+/* GEN-10: optional Genre, Technique and Key chip rows under mode and length. */
+.setup__filters {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .setup__note {
   margin: 0;
   font: 400 26px/1.2 var(--font-notes);
