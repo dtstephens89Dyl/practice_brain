@@ -1,11 +1,15 @@
 import {
   MODE_LABELS,
+  actualSeconds,
   initialSessionState,
+  nailedSuggestion,
+  outcomePatch,
   sessionReducer,
   type Item,
   type Outcome,
   type Session,
   type SessionEntry,
+  type SessionEntryPatch,
 } from '@practice-brain/core';
 import { useEffect, useReducer, useState } from 'react';
 import { useServices } from '../../app/AppContext';
@@ -52,8 +56,17 @@ export function SessionScreen({ sessionId, onExit }: { sessionId: string; onExit
   return <RunningSession {...loaded} onExit={onExit} />;
 }
 
-function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: () => void }) {
-  const { now } = useServices();
+function RunningSession({
+  session,
+  entries,
+  items: loadedItems,
+  onExit,
+}: Loaded & { onExit: () => void }) {
+  const { now, repositories } = useServices();
+  const [items, setItems] = useState(loadedItems);
+  /** The pencil suggestion after Nailed it, shown until the next item. */
+  const [suggestion, setSuggestion] = useState<string>();
+
   const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
     initialSessionState(es.map((e) => e.plannedSeconds)),
   );
@@ -86,6 +99,37 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
   const at = () => now().getTime();
   const entry = entries[state.index];
   const item = entry === undefined ? undefined : items.get(entry.itemId);
+  /** The item as it was when the session loaded, for tempoStart. */
+  const original = entry === undefined ? undefined : loadedItems.get(entry.itemId);
+
+  /** Saves the entry and applies the logging rules to its item, straight away. */
+  async function save(patch: SessionEntryPatch, atMs: number) {
+    if (entry === undefined || item === undefined) return;
+    const saved = await repositories.sessions.updateEntry(entry.id, patch);
+    const next = await repositories.items.update(
+      item.id,
+      outcomePatch(original ?? item, saved, new Date(atMs)),
+    );
+    setItems((m) => new Map(m).set(next.id, next));
+  }
+
+  function log(outcome: Outcome) {
+    if (entry === undefined || item === undefined) return;
+    const atMs = at();
+    dispatch({ type: 'log', outcome, at: atMs });
+    const tempo = item.tempo;
+    setSuggestion(outcome === 'nailed' ? nailedSuggestion(tempo) : undefined);
+    void save(
+      {
+        outcome,
+        actualSeconds: actualSeconds(state.timer, atMs),
+        key: item.currentKey,
+        tempoStart: original?.tempo,
+        tempoEnd: tempo,
+      },
+      atMs,
+    );
+  }
   const nextEntry = entries[state.index + 1];
   const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
   const readAt = running ? clock : at();
@@ -150,7 +194,11 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
             {item !== undefined && item.tags.length > 0 && (
               <p className="session__tags">{item.tags.join(' · ')}</p>
             )}
-            {item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>}
+            {suggestion !== undefined ? (
+              <p className="pencil-note">{suggestion}</p>
+            ) : (
+              item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
+            )}
             {phase === 'up-next' && nextItem !== undefined && (
               <p className="session__upnext">
                 <span className="label">Up next</span> {nextItem.name}
@@ -196,7 +244,10 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
           <button
             type="button"
             className="key key--primary action"
-            onClick={() => dispatch({ type: 'next' })}
+            onClick={() => {
+              setSuggestion(undefined);
+              dispatch({ type: 'next' });
+            }}
           >
             Next item
           </button>
@@ -209,7 +260,7 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
               className={`key action action--log${k.outcome === 'done' && phase === 'playing' ? ' key--primary' : ''}${state.outcome === k.outcome ? ' action--down' : ''}`}
               aria-pressed={phase === 'logging' ? state.outcome === k.outcome : undefined}
               disabled={state.phase === 'paused' || phase === 'logging'}
-              onClick={() => dispatch({ type: 'log', outcome: k.outcome, at: at() })}
+              onClick={() => log(k.outcome)}
             >
               {k.label}
             </button>

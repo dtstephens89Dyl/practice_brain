@@ -18,3 +18,4 @@ export * from './staleness';
 export * from './items';
 export * from './library';
 export * from './session';
+export * from './logging';
