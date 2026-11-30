@@ -26,6 +26,8 @@ test('app loads and lists items while offline', async ({ page, context }) => {
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await addItems(page, [{ name: 'A Dorian, position 5', tempo: 112, target: 132 }]);
+  // Wait for the save to land in IndexedDB before reloading, or the reload can cut it off.
+  await expect(page.getByText('A Dorian, position 5')).toBeVisible();
   // The first visit installs the worker; a reload puts the page under its control.
   await page.reload();
   await expect
