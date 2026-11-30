@@ -214,10 +214,11 @@ function RunningSession({
     return () => clearInterval(id);
   }, [onBreak, breakAt, now]);
   /**
-   * The key this entry is played in: the item's key when the session loaded, so
-   * a rotating item (GEN-7) keeps showing it after logging moves the item on.
+   * The key this entry is played in: the key a Setup key filter chose (GEN-10),
+   * else the item's key when the session loaded, so a rotating item (GEN-7)
+   * keeps showing it after logging moves the item on.
    */
-  const entryKey = original?.currentKey;
+  const entryKey = entry?.key ?? original?.currentKey;
   /** The focus this entry is played with: the item's focus when the session loaded. */
   const focus = original?.focus;
   const canNudge =

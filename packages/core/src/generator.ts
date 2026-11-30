@@ -3,7 +3,17 @@
  * Pure: `now` and `seed` are passed in, so the same input always gives the
  * same session.
  */
-import type { Item, ItemStatus, Outcome, SessionEntry, SessionLength, SessionMode, UUID } from './model';
+import type {
+  Item,
+  ItemStatus,
+  Outcome,
+  SessionEntry,
+  SessionFilters,
+  SessionLength,
+  SessionMode,
+  UUID,
+} from './model';
+import { filterKey, filterShortMessage, hasFilters, matchesFilters } from './filters';
 import { createRng, shuffle, type Rng } from './random';
 import { isDue, overdueRatio, playedToday } from './review';
 import { daysSincePlayed } from './staleness';
@@ -33,6 +43,8 @@ export interface GenerateInput {
    * last outcome was `struggled` are weighted 1.5×.
    */
   lastOutcomes?: ReadonlyMap<UUID, Outcome>;
+  /** Only items matching these filters are drawn (GEN-10). */
+  filters?: SessionFilters;
 }
 
 export interface Split {
@@ -45,6 +57,8 @@ export interface GeneratedEntry {
   plannedSeconds: number;
   /** Position 0 when it is a Known item: played at 70% tempo (GEN-6). */
   warmUp?: true;
+  /** With a key filter, the key to play it in: the first chosen key it has (GEN-10). */
+  key?: string;
 }
 
 export interface GenerateResult {
@@ -53,6 +67,8 @@ export interface GenerateResult {
   actual: Split;
   /** Set when a pool ran short. */
   shortfall?: { status: ItemStatus; available: number };
+  /** Set when filters were applied (GEN-10), for the shortfall message. */
+  filtered?: true;
 }
 
 /** Slots in a session: whole slots of `slotMinutes` that fit in the length. */
@@ -185,9 +201,14 @@ export function generateSession(input: GenerateInput): GenerateResult {
   const slots = slotCount(input.lengthMinutes, slotMinutes);
   const rng = createRng(input.seed);
   const plannedSeconds = slotMinutes * 60;
-  const live = input.items.filter((i) => i.deletedAt === undefined);
+  const live = input.items.filter(
+    (i) => i.deletedAt === undefined && matchesFilters(i, input.filters),
+  );
+  const filtered = hasFilters(input.filters) ? { filtered: true as const } : {};
 
-  if (input.mode === 'mix') return mixSession(input, live, slots, plannedSeconds, rng);
+  if (input.mode === 'mix') {
+    return { ...mixSession(input, live, slots, plannedSeconds, rng), ...filtered };
+  }
   const requested = splitSlots(input.mode, slots);
 
   const knownPool = live.filter((i) => i.status === 'known');
@@ -200,16 +221,24 @@ export function generateSession(input: GenerateInput): GenerateResult {
   const known = pick(knownPool, actual.known, input, rng);
   const learning = pick(learningPool, actual.learning, input, rng);
 
-  const entries = toEntries(order(known, learning, rng), plannedSeconds);
-  return { entries, requested, actual, ...(shortfall ? { shortfall } : {}) };
+  const entries = toEntries(order(known, learning, rng), plannedSeconds, input.filters);
+  return { entries, requested, actual, ...(shortfall ? { shortfall } : {}), ...filtered };
 }
 
-function toEntries(items: readonly Item[], plannedSeconds: number): GeneratedEntry[] {
-  return items.map((item, position) => ({
-    itemId: item.id,
-    plannedSeconds,
-    ...(position === 0 && item.status === 'known' ? { warmUp: true as const } : {}),
-  }));
+function toEntries(
+  items: readonly Item[],
+  plannedSeconds: number,
+  filters: SessionFilters | undefined,
+): GeneratedEntry[] {
+  return items.map((item, position) => {
+    const key = filterKey(item, filters);
+    return {
+      itemId: item.id,
+      plannedSeconds,
+      ...(position === 0 && item.status === 'known' ? { warmUp: true as const } : {}),
+      ...(key === undefined ? {} : { key }),
+    };
+  });
 }
 
 /**
@@ -230,7 +259,7 @@ function mixSession(
   const learning = chosen.filter((i) => i.status === 'learning');
   const actual = { known: known.length, learning: learning.length };
   const requested = { known: known.length, learning: slots - known.length };
-  const entries = toEntries(order(known, learning, rng), plannedSeconds);
+  const entries = toEntries(order(known, learning, rng), plannedSeconds, input.filters);
   return {
     entries,
     requested,
@@ -267,6 +296,8 @@ export function shortfallMessage(
   if (shortfall === undefined || entries.length === 0) return undefined;
   const slots = requested.known + requested.learning;
   const minutes = entries.length * slotMinutes;
+  // GEN-10: with filters, a short session is about the filters, not the library.
+  if (result.filtered === true && entries.length < slots) return filterShortMessage(entries.length);
   const status = STATUS_WORDS[shortfall.status];
   if (mode === 'just-play') {
     return `Only ${itemCount(shortfall.available, status)}, so this session is ${minutes} minutes.`;

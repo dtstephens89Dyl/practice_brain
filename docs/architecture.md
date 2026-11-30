@@ -158,20 +158,21 @@ generateSession(input: {
 Rules:
 
 1. **Slots.** `slots = floor(lengthMinutes / slotMinutes)`. With the default 5 minutes: 15 → 3, 30 → 6, 45 → 9, 60 → 12. Each entry gets `slotMinutes * 60` seconds.
-2. **Split.** `learning = round(slots × learningShare)`, `known = slots − learning`. Shares: Just Play 0, Practice 0.4, Challenge 0.8. Round half up. Example: Practice at 30 min gives 6 slots, 4 known and 2 learning. **Mix (GEN-9) has no split:** every slot is drawn from the whole library with rule 5 (due first, then weighted), `actual` counts the Known and Learning items drawn, and rule 6's Known warm-up still opens when any Known item was drawn. A library smaller than the slots gives a shorter session.
+2. **Split.** `learning = round(slots × learningShare)`, `known = slots − learning`. Shares: Just Play 0, Practice 0.4, Challenge 0.8. Round half up. Example: Practice at 30 min gives 6 slots, 4 known and 2 learning. **Mix (GEN-9) has no split:** every slot is drawn from the whole library with rule 6 (due first, then weighted), `actual` counts the Known and Learning items drawn, and rule 7's Known warm-up still opens when any Known item was drawn. A library smaller than the slots gives a shorter session.
 3. **Shortfall.** If a pool has fewer items than its slots, use all of that pool and fill the gap from the other pool. Report `shortfall` and the `actual` split. Exception: Just Play never adds Learning items, so it returns fewer entries when Known items run out. `shortfallMessage(result, mode)` gives the Setup screen's copy for it.
-4. **No repeats.** An item appears at most once per session. If the whole library is smaller than `slots`, return every eligible item.
-5. **Due first, then weighted (GEN-8).** Each pool is filled in this order:
+4. **Filters (GEN-10).** Setup's optional Genre, Technique and Key chip rows list only values used in the library (`filterChoices`). An item matches a row if it has any chosen value, and must match every row that has a choice (`matchesFilters`); no choices means the whole library. Only matching items go into the pools below, so the mode split applies to them, and too few matches gives a shorter session with "Only 3 items match your filters." With a key filter, each entry is played in the first chosen key its item has (`GeneratedEntry.key`, saved as the entry's `key`), and a generated scale is drawn in that key. Filters are remembered with mode and length, and saved on the session (`filters`).
+5. **No repeats.** An item appears at most once per session. If the whole library is smaller than `slots`, return every eligible item.
+6. **Due first, then weighted (GEN-8).** Each pool is filled in this order:
    - **Review dates.** Every item has an interval (`intervalDays`; unset = 7 days for Known, 2 for Learning) and is due at `dueAt` (unset = `lastPlayedAt` + interval; never played = due now). See `review.ts`.
    - **Due items first.** Every due item (`dueAt ≤ now`) in the pool is picked before any other, most overdue first by `overdueRatio` = days overdue ÷ interval, until the pool's slots are full. Ties break by the seed.
    - **Then a weighted draw** of the rest, without replacement: `days = whole days since lastPlayedAt`, or 30 if never played, capped at 30; `weight = 1 + days`; ×1.5 if the item's most recent logged outcome was `struggled`.
    - **Rest after today.** A Learning item already played today (same calendar day as `now`) is left out, unless the pool would run short without it; then it fills the last slots by weighted draw.
    - The item's last outcome is not stored on the item: the caller passes `lastOutcomes`, built with `latestOutcomes(entries)` (latest by `updatedAt`).
-6. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up, `warmUp: true` on the entry). The rest are shuffled with the same seeded RNG.
+7. **Order.** If there is at least one Known item in the session, position 0 is a Known item (warm-up, `warmUp: true` on the entry). The rest are shuffled with the same seeded RNG.
    - **Warm-up tempo (GEN-6):** the warm-up is played at `warmUpTempo(tempo)` = 70% of the item's tempo, rounded, never below 40. The session screen shows "Warm-up · 70%".
    - **Break (GEN-6):** a 45 or 60 minute session gets one 2-minute break after entry `breakAfterIndex(length, count)` = `floor((count − 1) / 2)`. It is not an entry and adds no practice time. "Skip break" (Space or Page Down) moves on early.
-7. **Determinism.** The same input and seed always produce the same output. Reshuffle = same input with a new seed.
-8. **Empty library.** Returns zero entries and the UI shows an empty state.
+8. **Determinism.** The same input and seed always produce the same output. Reshuffle = same input with a new seed.
+9. **Empty library.** Returns zero entries and the UI shows an empty state.
 
 ## Logging rules (core)
 

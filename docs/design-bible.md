@@ -150,7 +150,7 @@ A session moves through eight states. Each one has exactly one primary action, a
 
 | State | What changes on screen | Primary action | Leads to |
 | --- | --- | --- | --- |
-| Setup | Mode selector, length (15 / 30 / 45 / 60 min), preview of the generated list as ruled lines, with Reshuffle | Start session | Ready |
+| Setup | Mode selector, length (15 / 30 / 45 / 60 min), optional Genre / Technique / Key chip rows (only values in the library), preview of the generated list as ruled lines, with Reshuffle | Start session | Ready |
 | Ready | Item sheet appears; timer shows the full item time; action bar shows only Start | Start item (Space) | Playing |
 | Playing | Timer counts down. Nothing else moves. Log keys stay visible but secondary. | Done | Time up, Logging, Paused |
 | Time up | Timer turns `--learning` with one soft pulse; optional single click sound; log keys lift to full contrast | Pick a log key | Logging |
