@@ -7,6 +7,13 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>Practice Brain</title>
+    <script>
+      // Dark mode before the first paint; the theme code takes over after.
+      try {
+        if (localStorage.getItem('practice-brain:theme') === 'stage')
+          document.documentElement.dataset.theme = 'stage';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

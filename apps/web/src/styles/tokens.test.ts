@@ -44,11 +44,9 @@ describe('design tokens', () => {
   it('every colour token is defined for both themes', () => {
     const paper = block(':root {');
     const stageManual = block(":root[data-theme='stage']");
-    const stageSystem = block(":root:not([data-theme='paper'])");
     for (const [token, [p, s]] of Object.entries(BIBLE)) {
       expect({ token, value: paper[token] }).toEqual({ token, value: p });
       expect({ token, value: stageManual[token] }).toEqual({ token, value: s });
-      expect({ token, value: stageSystem[token] }).toEqual({ token, value: s });
     }
   });
 
@@ -62,6 +60,10 @@ describe('design tokens', () => {
     expect(root['--radius-sheet']).toBe('4px');
     expect(root['--radius-key']).toBe('10px');
     expect(root['--shadow-sheet']).toBe('6px 6px 0 var(--rule)');
+  });
+
+  it('does not follow the system dark setting', () => {
+    expect(css).not.toMatch(/prefers-color-scheme/);
   });
 
   it('turns motion into cuts with reduced motion', () => {
