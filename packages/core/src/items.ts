@@ -2,6 +2,7 @@
  * Library item rules: validation and defaults for the item form.
  */
 import { parseKey } from './keys';
+import { cleanTags } from './tags';
 import type { Item, ItemPatch, ItemStatus, NewItem } from './model';
 
 export const MIN_TEMPO = 20;
@@ -51,7 +52,7 @@ export const readKey = (text: string): string => parseKey(text) ?? text.trim();
  */
 export function normalizeItem<T extends NewItem>(item: T): T {
   const keys = cleanList(item.keys.map(readKey));
-  const tags = cleanList(item.tags);
+  const tags = cleanTags(item.tags);
   const typedCurrent = item.currentKey === undefined ? undefined : readKey(item.currentKey);
   const currentKey =
     keys.length === 0

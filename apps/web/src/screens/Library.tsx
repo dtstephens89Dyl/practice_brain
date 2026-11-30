@@ -160,6 +160,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
         <ItemEditor
           title="Edit item"
           initial={item}
+          library={items ?? []}
           onSave={(next, upload) => save(item, next, upload)}
           onCancel={() => setMode({ kind: 'list' })}
           onRemove={() => setConfirming(true)}
@@ -180,7 +181,12 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   if (mode.kind === 'add') {
     return (
       <main className="page">
-        <ItemEditor title="Add item" onSave={add} onCancel={() => setMode({ kind: 'list' })} />
+        <ItemEditor
+          title="Add item"
+          library={items ?? []}
+          onSave={add}
+          onCancel={() => setMode({ kind: 'list' })}
+        />
       </main>
     );
   }

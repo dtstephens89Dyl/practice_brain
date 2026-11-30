@@ -213,6 +213,15 @@
   text-decoration: line-through;
 }
 
+.chip-picker__add {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.chip-picker__add input {
+  width: 12rem;
+}
+
 /* Forms */
 .editor {
   display: grid;
