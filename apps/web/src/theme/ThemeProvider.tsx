@@ -1,42 +1,27 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import {
-  applyTheme,
-  readPreference,
-  resolveTheme,
-  systemPrefersDark,
-  watchSystemTheme,
-  writePreference,
-  type Theme,
-  type ThemePreference,
-} from './theme';
+import { applyTheme, readDarkMode, themeFor, writeDarkMode, type Theme } from './theme';
 
 interface ThemeContextValue {
-  preference: ThemePreference;
+  dark: boolean;
   theme: Theme;
-  setPreference: (pref: ThemePreference) => void;
+  setDark: (dark: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-/** Resolves and applies the theme to <html data-theme>, and keeps it in sync. */
+/** Applies the theme to <html data-theme>. The system dark setting is ignored. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPref] = useState<ThemePreference>(readPreference);
-  const [systemDark, setSystemDark] = useState(systemPrefersDark);
-  const theme = resolveTheme(preference, systemDark);
+  const [dark, setDarkState] = useState<boolean>(readDarkMode);
+  const theme = themeFor(dark);
 
-  useEffect(() => watchSystemTheme(setSystemDark), []);
   useEffect(() => applyTheme(theme), [theme]);
 
-  const setPreference = useCallback((pref: ThemePreference) => {
-    writePreference(pref);
-    setPref(pref);
+  const setDark = useCallback((next: boolean) => {
+    writeDarkMode(next);
+    setDarkState(next);
   }, []);
 
-  return (
-    <ThemeContext.Provider value={{ preference, theme, setPreference }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ dark, theme, setDark }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeContextValue {

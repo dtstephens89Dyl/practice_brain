@@ -64,7 +64,7 @@ A built-in metronome, automatic key cycling, streaks, accounts for other players
 
 ## Design
 
-The look and feel is set in [design-bible.md](design-bible.md): a practice notebook with big stage-monitor readouts, Paper and Stage themes, and chunky action keys.
+The look and feel is set in [design-bible.md](design-bible.md): a practice notebook with big stage-monitor readouts, a light theme with an optional dark mode, and chunky action keys.
 
 ## Technical direction
 
