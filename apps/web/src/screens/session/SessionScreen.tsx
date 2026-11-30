@@ -1,5 +1,6 @@
 import {
   MODE_LABELS,
+  NOTE_MAX_LENGTH,
   actualSeconds,
   atGoal,
   initialSessionState,
@@ -72,6 +73,17 @@ function RunningSession({
   const [tempos, setTempos] = useState<ReadonlyMap<number, number>>(new Map());
   /** Bumped by a nudge or note while Logging, to restart the 4-second hold. */
   const [holdKey, setHoldKey] = useState(0);
+  /** Pencil notes written this session, by entry index. */
+  const [notes, setNotes] = useState<ReadonlyMap<number, string>>(new Map());
+  /** The open note field's text; undefined when the field is closed. */
+  const [noteDraft, setNoteDraftState] = useState<string>();
+  /** The same draft, read by Enter / blur so a cancelled field never saves. */
+  const noteRef = useRef<string | undefined>(undefined);
+  const setNoteDraft = (text: string | undefined) => {
+    noteRef.current = text;
+    setNoteDraftState(text);
+  };
+  const noteOpen = noteDraft !== undefined;
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
 
@@ -97,12 +109,13 @@ function RunningSession({
     if (state.phase === 'time-up' && readSoundOn()) playClick();
   }, [state.phase]);
 
-  // Logging moves on by itself after 4 seconds; a nudge or note restarts it.
+  // Logging moves on by itself after 4 seconds; a nudge or note restarts it,
+  // and it waits while the note field is open.
   useEffect(() => {
-    if (state.phase !== 'logging') return;
+    if (state.phase !== 'logging' || noteOpen) return;
     const id = setTimeout(() => dispatch({ type: 'advance' }), LOGGING_MS);
     return () => clearTimeout(id);
-  }, [state.phase, state.index, holdKey]);
+  }, [state.phase, state.index, holdKey, noteOpen]);
 
   const at = () => now().getTime();
   const entry = entries[state.index];
@@ -155,12 +168,39 @@ function RunningSession({
       void save({ tempoEnd: next }, loggedAt.current);
     }
   }
+  const canNote = entry !== undefined && state.phase !== 'wrap-up';
+
+  function openNote() {
+    if (!canNote) return;
+    setNoteDraft(notes.get(state.index) ?? '');
+  }
+
+  function closeNote() {
+    setNoteDraft(undefined);
+    if (state.phase === 'logging') setHoldKey((k) => k + 1);
+  }
+
+  /** Saves the note on the entry and makes it the item's last note. */
+  function saveNote() {
+    if (noteRef.current === undefined) return;
+    const text = noteRef.current.trim().slice(0, NOTE_MAX_LENGTH);
+    closeNote();
+    if (text === '' || entry === undefined || item === undefined) return;
+    setNotes((m) => new Map(m).set(state.index, text));
+    void (async () => {
+      await repositories.sessions.updateEntry(entry.id, { note: text });
+      const next = await repositories.items.update(item.id, { lastNote: text });
+      setItems((m) => new Map(m).set(next.id, next));
+    })();
+  }
+
   function startItem() {
     dispatch({ type: 'start', at: at() });
   }
 
   function nextItemNow() {
     setSuggestion(undefined);
+    setNoteDraft(undefined);
     dispatch({ type: 'next' });
   }
 
@@ -203,6 +243,8 @@ function RunningSession({
     } else if (e.key === 'PageUp') {
       // Pedal left: pause (and resume).
       togglePause();
+    } else if (e.key === 'n' || e.key === 'N') {
+      openNote();
     } else {
       handled = false;
     }
@@ -284,10 +326,36 @@ function RunningSession({
             {item !== undefined && item.tags.length > 0 && (
               <p className="session__tags">{item.tags.join(' · ')}</p>
             )}
-            {suggestion !== undefined ? (
+            {noteOpen ? (
+              <input
+                className="pencil-note pencil-note__field"
+                aria-label="Pencil note"
+                value={noteDraft}
+                maxLength={NOTE_MAX_LENGTH}
+                autoFocus
+                onChange={(e) => setNoteDraft(e.target.value.slice(0, NOTE_MAX_LENGTH))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveNote();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeNote();
+                  }
+                }}
+                onBlur={saveNote}
+              />
+            ) : notes.has(state.index) ? (
+              <p className="pencil-note">{notes.get(state.index)}</p>
+            ) : suggestion !== undefined ? (
               <p className="pencil-note">{suggestion}</p>
             ) : (
               item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
+            )}
+            {canNote && !noteOpen && (
+              <button type="button" className="link session__add-note" onClick={openNote}>
+                {notes.has(state.index) ? 'Edit note' : '+ note'}
+              </button>
             )}
             {phase === 'up-next' && nextItem !== undefined && (
               <p className="session__upnext">

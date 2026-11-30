@@ -243,3 +243,15 @@
     font-size: 48px;
   }
 }
+
+.pencil-note__field {
+  width: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid var(--pencil);
+  background: transparent;
+}
+
+.session__add-note {
+  font: 500 22px/1.2 var(--font-interface);
+}
