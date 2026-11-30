@@ -94,3 +94,45 @@ describe('Item editor: technique tags (LIB-8)', () => {
     expect(within(tags).getByRole('button', { name: 'travis picking' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+describe('Item editor: scale keys (LIB-10)', () => {
+  const TWELVE = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  it('a new scale starts with all twelve keys', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor();
+    await user.type(screen.getByLabelText('Name'), 'G major, position 1');
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    expect(within(keys).getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([
+      'C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B',
+    ]);
+    await user.click(within(keys).getByRole('button', { name: 'F♯' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+      keys: TWELVE.filter((k) => k !== 'F#'),
+      currentKey: 'C',
+    });
+  });
+
+  it('switching a new item to scale with no keys fills every key', async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await user.selectOptions(screen.getByLabelText('Type'), 'Lick');
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    for (const b of within(keys).getAllByRole('button', { pressed: true })) await user.click(b);
+    await user.selectOptions(screen.getByLabelText('Type'), 'Scale');
+    expect(within(keys).getAllByRole('button', { pressed: true })).toHaveLength(12);
+  });
+
+  it('editing an existing scale keeps its keys', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor({
+      title: 'Edit item',
+      initial: { name: 'A Dorian', type: 'scale', status: 'learning', keys: ['A', 'D'], tags: [] },
+    });
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    expect(within(keys).getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['D', 'A']);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ keys: ['D', 'A'] });
+  });
+});

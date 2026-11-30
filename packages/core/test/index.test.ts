@@ -36,6 +36,7 @@ describe('core public API', () => {
       'READY_SESSIONS',
       'RecordNotFoundError',
       'SCALES',
+      'SCALE_DEFAULT_KEYS',
       'SCALE_KEYS',
       'SCORE_FILE_ACCEPT',
       'SCORE_FILE_MAX_BYTES',
