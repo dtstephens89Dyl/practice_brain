@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { ModeSelector } from '../components/ModeSelector';
+import { StatusChip } from '../components/StatusChip';
 import { readSetupChoice, writeSetupChoice, type SetupChoice } from './setupPrefs';
 
 interface Library {
@@ -18,11 +19,17 @@ interface Library {
   entries: SessionEntry[];
 }
 
+interface SetupProps {
+  /** Called with the new session's id once it and its entries are saved. */
+  onStarted?: (sessionId: string) => void;
+}
+
 /** Session setup: pick a mode and a length, see the set list, start. */
-export function Setup() {
+export function Setup({ onStarted }: SetupProps) {
   const { repositories, now, newSeed } = useServices();
   const [choice, setChoice] = useState<SetupChoice>(readSetupChoice);
-  const [seed] = useState(newSeed);
+  const [seed, setSeed] = useState(newSeed);
+  const [starting, setStarting] = useState(false);
   const [library, setLibrary] = useState<Library | null>(null);
 
   useEffect(() => {
@@ -57,6 +64,31 @@ export function Setup() {
           }),
     [library, choice, seed, now],
   );
+
+  async function start() {
+    if (result === null || result.entries.length === 0) return;
+    setStarting(true);
+    try {
+      const session = await repositories.sessions.create({
+        mode: choice.mode,
+        lengthMinutes: choice.lengthMinutes,
+        seed,
+        status: 'in-progress',
+        startedAt: now().toISOString(),
+      });
+      await repositories.sessions.createEntries(
+        result.entries.map((e, position) => ({
+          sessionId: session.id,
+          itemId: e.itemId,
+          position,
+          plannedSeconds: e.plannedSeconds,
+        })),
+      );
+      onStarted?.(session.id);
+    } finally {
+      setStarting(false);
+    }
+  }
 
   const byId = useMemo(() => new Map(library?.items.map((i) => [i.id, i])), [library]);
   const message = result === null ? undefined : shortfallMessage(result, choice.mode);
@@ -93,14 +125,31 @@ export function Setup() {
       {result !== null && result.entries.length > 0 && (
         <>
           <ol className="preview" aria-label="Set list">
-            {result.entries.map((e) => (
-              <li key={e.itemId} className="preview__row">
-                <span className="preview__name">{byId.get(e.itemId)?.name}</span>
-              </li>
-            ))}
+            {result.entries.map((e) => {
+              const item = byId.get(e.itemId);
+              if (item === undefined) return null;
+              return (
+                <li key={e.itemId} className="preview__row">
+                  <span className="preview__name">{item.name}</span>
+                  <StatusChip status={item.status} />
+                  <span className="preview__key">{item.currentKey ?? '—'}</span>
+                  <span className="preview__tempo">
+                    {item.tempo === undefined ? '— bpm' : `${item.tempo} bpm`}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
           <div className="setup__actions">
-            <button type="button" className="key key--primary key--large">
+            <button type="button" className="key key--large" onClick={() => setSeed(newSeed())}>
+              Reshuffle
+            </button>
+            <button
+              type="button"
+              className="key key--primary key--large"
+              onClick={() => void start()}
+              disabled={starting}
+            >
               Start session
             </button>
           </div>
