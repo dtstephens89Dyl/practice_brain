@@ -16,3 +16,4 @@ export * from './random';
 export * from './generator';
 export * from './staleness';
 export * from './items';
+export * from './library';

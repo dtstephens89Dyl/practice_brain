@@ -1,8 +1,12 @@
 import {
+  STALE_DAYS,
+  browseLibrary,
   daysSincePlayed,
   otherStatus,
   statusPatch,
   type Item,
+  type LibraryFilter,
+  type LibrarySort,
   type NewItem,
 } from '@practice-brain/core';
 import { useCallback, useEffect, useState } from 'react';
@@ -32,10 +36,22 @@ function tempoText(item: Item, onSetGoal?: () => void) {
   );
 }
 
-function playedText(item: Item, now: Date) {
+const FILTERS: { value: LibraryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'known', label: 'Known' },
+  { value: 'learning', label: 'Learning' },
+  { value: 'stale', label: 'Stale' },
+];
+
+/** Days since played; "New" if never played. Stale (14+ days) shows in --alert. */
+function Played({ item, now }: { item: Item; now: Date }) {
   const days = daysSincePlayed(item, now);
-  if (days === undefined) return 'New';
-  return days === 1 ? '1 day' : `${days} days`;
+  if (days === undefined) return <span className="library__played">New</span>;
+  return (
+    <span className={`library__played${days >= STALE_DAYS ? ' alert' : ''}`}>
+      {days === 1 ? '1 day' : `${days} days`}
+    </span>
+  );
 }
 
 /** The practice library: every item as one ruled line. */
@@ -46,6 +62,9 @@ export function Library() {
   const [confirming, setConfirming] = useState(false);
   const [removed, setRemoved] = useState<Item | null>(null);
   /** Items just switched to Learning without a goal: their row asks for one. */
+  const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<LibrarySort>('stale');
   const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());
   const dismissToast = useCallback(() => setRemoved(null), []);
   const cancelRemove = useCallback(() => setConfirming(false), []);
@@ -140,22 +159,81 @@ export function Library() {
   }
 
   const today = now();
+  const shown = items === null ? [] : browseLibrary(items, { filter, query, sort }, today);
   return (
     <main className="page">
       <header className="page__header">
         <h1>Library</h1>
-        <button type="button" className="key key--primary" onClick={() => setMode({ kind: 'add' })}>
-          Add item
-        </button>
+        {items !== null && items.length > 0 && (
+          <button
+            type="button"
+            className="key key--primary"
+            onClick={() => setMode({ kind: 'add' })}
+          >
+            Add item
+          </button>
+        )}
       </header>
 
       {items !== null && items.length === 0 && (
-        <p className="empty">Nothing here yet. Add the first thing you're working on.</p>
+        <div className="empty">
+          <p>Nothing here yet. Add the first thing you're working on.</p>
+          <button
+            type="button"
+            className="key key--primary"
+            onClick={() => setMode({ kind: 'add' })}
+          >
+            Add item
+          </button>
+        </div>
       )}
 
       {items !== null && items.length > 0 && (
+        <div className="library__tools">
+          <div className="filters" role="group" aria-label="Show">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className="filter"
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="field field--inline">
+            <label htmlFor="library-search">Search</label>
+            <input
+              id="library-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Name or tag"
+            />
+          </div>
+          <div className="field field--inline">
+            <label htmlFor="library-sort">Sort</label>
+            <select
+              id="library-sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as LibrarySort)}
+            >
+              <option value="stale">Most stale first</option>
+              <option value="name">Name</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {items !== null && items.length > 0 && shown.length === 0 && (
+        <p className="muted">Nothing matches.</p>
+      )}
+
+      {shown.length > 0 && (
         <ul className="library" aria-label="Library items">
-          {items.map((item) => (
+          {shown.map((item) => (
             <li key={item.id} className="library__row">
               <button
                 type="button"
@@ -171,7 +249,7 @@ export function Library() {
                   askGoal.has(item.id) ? () => setMode({ kind: 'edit', item }) : undefined,
                 )}
               </span>
-              <span className="library__played">{playedText(item, today)}</span>
+              <Played item={item} now={today} />
             </li>
           ))}
         </ul>

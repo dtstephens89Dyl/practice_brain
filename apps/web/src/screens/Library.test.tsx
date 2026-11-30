@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithServices, testServices } from '../test/services';
+import { TEST_NOW, renderWithServices, testServices } from '../test/services';
 import { Library } from './Library';
 
 describe('Library: add an item', () => {
@@ -222,9 +222,10 @@ describe('Library: switch between Known and Learning', () => {
     });
     renderWithServices(<Library />, services);
 
-    await user.click(await screen.findByRole('button', { name: 'Learning' }));
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    await user.click(within(list).getByRole('button', { name: 'Learning' }));
 
-    expect(await screen.findByRole('button', { name: 'Known' })).toHaveClass('chip--known');
+    expect(await within(list).findByRole('button', { name: 'Known' })).toHaveClass('chip--known');
     const saved = await services.repositories.items.get(item.id);
     expect(saved?.status).toBe('known');
     expect(saved?.statusChangedAt).toBe('2026-11-30T09:00:00.000Z');
@@ -242,10 +243,67 @@ describe('Library: switch between Known and Learning', () => {
     });
     renderWithServices(<Library />, services);
 
-    await user.click(await screen.findByRole('button', { name: 'Known' }));
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    await user.click(within(list).getByRole('button', { name: 'Known' }));
     await user.click(await screen.findByRole('button', { name: 'Set a goal tempo?' }));
 
     expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '◐ Learning' })).toBeChecked();
+  });
+});
+
+describe('Library: browse', () => {
+  const day = 86_400_000;
+  async function seeded() {
+    const services = testServices();
+    const items = services.repositories.items;
+    const ago = (d: number) => new Date(TEST_NOW.getTime() - d * day).toISOString();
+    await items.create({ name: 'A Dorian', type: 'scale', status: 'learning', keys: [], tags: ['alt picking'], lastPlayedAt: ago(14) });
+    await items.create({ name: 'Spider exercise', type: 'exercise', status: 'known', keys: [], tags: [], lastPlayedAt: ago(3) });
+    await items.create({ name: 'Blues lick', type: 'lick', status: 'learning', keys: [], tags: ['bends'], lastPlayedAt: ago(1) });
+    renderWithServices(<Library />, services);
+    return services;
+  }
+
+  const rowNames = () =>
+    within(screen.getByRole('list', { name: 'Library items' }))
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('.library__name')?.textContent);
+
+  it('stale items show days in the alert colour', async () => {
+    await seeded();
+    expect(await screen.findByText('14 days')).toHaveClass('alert');
+    expect(screen.getByText('3 days')).not.toHaveClass('alert');
+    expect(screen.getByText('1 day')).not.toHaveClass('alert');
+    expect(rowNames()).toEqual(['A Dorian', 'Spider exercise', 'Blues lick']);
+  });
+
+  it('filtering by Learning hides Known items', async () => {
+    const user = userEvent.setup();
+    await seeded();
+    await user.click(await screen.findByRole('button', { name: 'Learning', pressed: false }));
+    expect(rowNames()).toEqual(['A Dorian', 'Blues lick']);
+    await user.click(screen.getByRole('button', { name: 'Stale' }));
+    expect(rowNames()).toEqual(['A Dorian']);
+  });
+
+  it('search filters by name and tag, and sort by name', async () => {
+    const user = userEvent.setup();
+    await seeded();
+    await user.type(await screen.findByLabelText('Search'), 'bend');
+    expect(rowNames()).toEqual(['Blues lick']);
+    await user.clear(screen.getByLabelText('Search'));
+    await user.selectOptions(screen.getByLabelText('Sort'), 'name');
+    expect(rowNames()).toEqual(['A Dorian', 'Blues lick', 'Spider exercise']);
+  });
+
+  it('empty library shows the add prompt', async () => {
+    const user = userEvent.setup();
+    renderWithServices(<Library />);
+    expect(
+      await screen.findByText("Nothing here yet. Add the first thing you're working on."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(screen.getByRole('heading', { name: 'Add item' })).toBeInTheDocument();
   });
 });
