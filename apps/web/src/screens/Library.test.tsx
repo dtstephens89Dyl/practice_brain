@@ -362,3 +362,63 @@ describe('Library: keys', () => {
     expect(saved).toMatchObject({ keys: ['Bb'], currentKey: 'Bb' });
   });
 });
+
+describe('Library: genre', () => {
+  it('genre suggestions include genres already used', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    await services.repositories.items.create({
+      name: 'Cissy strut',
+      type: 'song',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      genre: 'Second line',
+    });
+    renderWithServices(<Library />, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }));
+    const options = [...screen.getByTestId('genre-suggestions').querySelectorAll('option')].map(
+      (o) => o.value,
+    );
+    expect(options.slice(0, 3)).toEqual(['Second line', 'Blues', 'Rock']);
+    expect(options).toContain('Latin');
+  });
+
+  it('genre shows on the library row', async () => {
+    const user = userEvent.setup();
+    const { services } = renderWithServices(<Library />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }));
+    await user.type(screen.getByLabelText('Name'), 'Shuffle riff');
+    await user.selectOptions(screen.getByLabelText('Type'), 'Lick');
+    await user.type(screen.getByLabelText('Genre'), 'blues');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    expect(within(list).getByText('Lick · Blues')).toBeInTheDocument();
+    const [saved] = await services.repositories.items.list();
+    expect(saved?.genre).toBe('Blues');
+  });
+});
+
+describe('Library: clearing a genre', () => {
+  it('a cleared genre is removed from the item', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const created = await services.repositories.items.create({
+      name: 'Shuffle riff',
+      type: 'lick',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      genre: 'Blues',
+    });
+    renderWithServices(<Library />, services);
+    await user.click(await screen.findByRole('button', { name: 'Shuffle riff' }));
+    await user.clear(screen.getByLabelText('Genre'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('list', { name: 'Library items' });
+    expect((await services.repositories.items.get(created.id))?.genre).toBeUndefined();
+  });
+});
