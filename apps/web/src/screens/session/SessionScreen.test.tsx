@@ -58,3 +58,17 @@ describe('Session screen', () => {
     expect(actionLabels()).toEqual(LOG_ORDER);
   });
 });
+
+describe('Session screen: keys', () => {
+  it('the key shows with its tonality on the session screen', async () => {
+    const { services, sessionId, itemIds } = await seedSession(['Slow blues']);
+    await services.repositories.items.update(itemIds[0] ?? '', {
+      type: 'song',
+      keys: ['Eb'],
+      currentKey: 'Eb',
+      tonality: 'major',
+    });
+    renderWithServices(<SessionScreen sessionId={sessionId} onExit={() => {}} />, services);
+    expect(await screen.findByText('Key E♭ major')).toBeInTheDocument();
+  });
+});
