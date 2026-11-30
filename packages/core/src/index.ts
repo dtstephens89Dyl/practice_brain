@@ -15,3 +15,4 @@ export { createMemoryRepositories } from './memory-repository';
 export * from './random';
 export * from './generator';
 export * from './staleness';
+export * from './items';
