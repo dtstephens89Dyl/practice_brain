@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AppProvider, randomSeed, type AppServices } from './app/AppContext';
+import { useApplyUpdateWhen } from './app/updates';
 import { createAppRepositories } from './data';
 import type { LibraryFilter } from '@practice-brain/core';
 import { Home } from './screens/Home';
@@ -31,6 +32,9 @@ export function App({ services }: { services?: AppServices }) {
   const [wrapUp, setWrapUp] = useState(false);
   /** The filter the library opens with; set when Home sends you to Stale. */
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('all');
+
+  // A new version only reloads the app on Home, never during a session.
+  useApplyUpdateWhen(screen === 'home' && sessionId === null);
 
   function openSession(id: string, atWrapUp: boolean) {
     setSessionId(id);

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Practice Brain: a ruled notebook sheet with a pencil tick. Colours match tokens.css (Paper). -->
+  <rect width="512" height="512" fill="#eef0ea"/>
+  <rect x="96" y="80" width="320" height="352" rx="12" fill="#fbfbf8" stroke="#26313d" stroke-width="12"/>
+  <g stroke="#d7dcd2" stroke-width="8">
+    <line x1="128" y1="168" x2="384" y2="168"/>
+    <line x1="128" y1="232" x2="384" y2="232"/>
+    <line x1="128" y1="296" x2="384" y2="296"/>
+    <line x1="128" y1="360" x2="384" y2="360"/>
+  </g>
+  <path d="M168 262 L232 326 L352 186" fill="none" stroke="#2457c5" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

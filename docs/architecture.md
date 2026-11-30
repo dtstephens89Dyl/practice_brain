@@ -188,3 +188,7 @@ In `packages/core/src/resume.ts`. When the app opens, `findResumable(sessions, n
 ## Wrap-up (core)
 
 `wrapUpSummary({ entries, allEntries, items, now })` in `packages/core/src/wrapup.ts` builds the wrap-up from logged entries only (skipped and unplayed entries add no minutes): whole minutes played, tempo changes per item ("A Dorian 108 → 112 ▲4"), the Nailed it suggestions, items ready to mark Known (`isReadyToMarkKnown` in `progress.ts`), and up to 5 stale items the next session will favour, most stale first. The web app holds a screen wake lock (`apps/web/src/app/wakeLock.ts`) while a session runs, releases it on pause and at wrap-up, and asks again when the tab becomes visible.
+
+## Offline and updates (web)
+
+`vite-plugin-pwa` (generateSW) precaches the built app, fonts and icons, so after one visit the app opens offline; all data is already local in IndexedDB. The manifest makes it installable as a standalone window. Updates use the `prompt` strategy: when a new version is waiting, `apps/web/src/app/updates.ts` applies it (reloading the page) only while the app is on Home with no session open, so it never reloads mid-session.
