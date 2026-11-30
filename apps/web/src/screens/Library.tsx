@@ -4,7 +4,7 @@ import { useServices } from '../app/AppContext';
 import { StatusChip } from '../components/StatusChip';
 import { ItemEditor } from './ItemEditor';
 
-type Mode = { kind: 'list' } | { kind: 'add' };
+type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
 
 function tempoText(item: Item) {
   const now = item.tempo === undefined ? '—' : String(item.tempo);
@@ -48,6 +48,32 @@ export function Library() {
     setMode({ kind: 'list' });
   }
 
+  async function save(id: string, item: NewItem) {
+    // Fields the form can clear are sent as undefined so the update removes them.
+    await repositories.items.update(id, {
+      currentKey: undefined,
+      tempo: undefined,
+      targetTempo: undefined,
+      ...item,
+    });
+    reload();
+    setMode({ kind: 'list' });
+  }
+
+  if (mode.kind === 'edit') {
+    const { item } = mode;
+    return (
+      <main className="page">
+        <ItemEditor
+          title="Edit item"
+          initial={item}
+          onSave={(next) => save(item.id, next)}
+          onCancel={() => setMode({ kind: 'list' })}
+        />
+      </main>
+    );
+  }
+
   if (mode.kind === 'add') {
     return (
       <main className="page">
@@ -74,7 +100,13 @@ export function Library() {
         <ul className="library" aria-label="Library items">
           {items.map((item) => (
             <li key={item.id} className="library__row">
-              <span className="library__name">{item.name}</span>
+              <button
+                type="button"
+                className="library__name"
+                onClick={() => setMode({ kind: 'edit', item })}
+              >
+                {item.name}
+              </button>
               <StatusChip status={item.status} />
               <span className="library__tempo">{tempoText(item)}</span>
               <span className="library__played">{playedText(item, today)}</span>
