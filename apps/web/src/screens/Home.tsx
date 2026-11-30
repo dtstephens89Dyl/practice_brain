@@ -6,6 +6,7 @@ import {
   findResumable,
   gainLabel,
   knownMoves,
+  libraryBalance,
   practisedDaysThisWeek,
   readyToMarkKnown,
   resumePrompt,
@@ -13,6 +14,7 @@ import {
   statusPatch,
   totalTempoGain,
   type Item,
+  type LibraryFilter,
   type Resumable,
   type Session,
   type SessionEntry,
@@ -25,6 +27,10 @@ import { WeekBoxes } from '../components/WeekBoxes';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 interface HomeProps {
+  /** Goes to session setup. */
+  onStart?: () => void;
+  /** Opens the library with a filter, e.g. Stale. */
+  onOpenLibrary?: (filter: LibraryFilter) => void;
   /** Opens an interrupted session at its first unlogged item. */
   onResume?: (sessionId: string) => void;
   /** Opens the wrap-up of a session ended from here. */
@@ -38,7 +44,7 @@ interface Records {
 }
 
 /** Home: the week, the few numbers that matter, and anything waiting on you. */
-export function Home({ onResume, onWrapUp }: HomeProps) {
+export function Home({ onStart, onOpenLibrary, onResume, onWrapUp }: HomeProps) {
   const { repositories, now } = useServices();
   const [resumable, setResumable] = useState<Resumable>();
   const [records, setRecords] = useState<Records>();
@@ -78,10 +84,21 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
   const at = now();
   const ready = records === undefined ? [] : readyToMarkKnown(records.items, records.entries);
   const gain = records === undefined ? 0 : totalTempoGain(records.items, records.entries, at);
+  const balance = libraryBalance(records?.items ?? [], at);
 
   return (
     <main className="home">
       <h1>{APP_NAME}</h1>
+      <div>
+        {/* One primary key per screen: Resume takes it while a session waits. */}
+        <button
+          type="button"
+          className={`key home__start${resumable === undefined ? ' key--primary' : ''}`}
+          onClick={onStart}
+        >
+          Start a session
+        </button>
+      </div>
       {resumable !== undefined && (
         <section className="sheet resume" aria-labelledby="resume-heading">
           <h2 id="resume-heading">{resumePrompt(resumable.index, resumable.count)}</h2>
@@ -101,11 +118,11 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
       )}
       {records !== undefined && (
         <>
-          <WeekBoxes
-            days={practisedDaysThisWeek(records.sessions, at)}
-            count={sessionsThisWeek(records.sessions, at)}
-          />
           <div className="kpis">
+            <WeekBoxes
+              days={practisedDaysThisWeek(records.sessions, at)}
+              count={sessionsThisWeek(records.sessions, at)}
+            />
             <KpiTile
               label={`Tempo gains, ${TEMPO_PERIOD_DAYS} days`}
               value={`${gainLabel(gain)} bpm`}
@@ -115,6 +132,28 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
               label={`Moved to Known, ${TEMPO_PERIOD_DAYS} days`}
               value={knownMoves(records.items, at)}
             />
+            <section className="sheet kpi balance" aria-labelledby="balance-heading">
+              <h2 id="balance-heading" className="label">
+                Library
+              </h2>
+              <p className="balance__counts">
+                <span className="balance__known">
+                  <span aria-hidden="true">●</span> {balance.known} Known
+                </span>
+                <span>
+                  <span aria-hidden="true">◐</span> {balance.learning} Learning
+                </span>
+              </p>
+              {balance.stale > 0 && (
+                <button
+                  type="button"
+                  className="link balance__stale"
+                  onClick={() => onOpenLibrary?.('stale')}
+                >
+                  {balance.stale} stale
+                </button>
+              )}
+            </section>
           </div>
           {ready.length > 0 && (
             <section className="sheet ready" aria-labelledby="ready-heading">

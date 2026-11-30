@@ -56,14 +56,14 @@ function Played({ item, now }: { item: Item; now: Date }) {
 }
 
 /** The practice library: every item as one ruled line. */
-export function Library() {
+export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilter } = {}) {
   const { repositories, now } = useServices();
   const [items, setItems] = useState<Item[] | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const [confirming, setConfirming] = useState(false);
   const [removed, setRemoved] = useState<Item | null>(null);
   /** Items just switched to Learning without a goal: their row asks for one. */
-  const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<LibrarySort>('stale');
   const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());

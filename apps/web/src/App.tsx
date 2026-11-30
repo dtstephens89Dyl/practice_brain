@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppProvider, randomSeed, type AppServices } from './app/AppContext';
 import { createAppRepositories } from './data';
+import type { LibraryFilter } from '@practice-brain/core';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
 import { SessionScreen } from './screens/session/SessionScreen';
@@ -28,6 +29,8 @@ export function App({ services }: { services?: AppServices }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   /** Open the session at its wrap-up (ended from Home). */
   const [wrapUp, setWrapUp] = useState(false);
+  /** The filter the library opens with; set when Home sends you to Stale. */
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('all');
 
   function openSession(id: string, atWrapUp: boolean) {
     setSessionId(id);
@@ -48,6 +51,7 @@ export function App({ services }: { services?: AppServices }) {
                 aria-current={screen === s.id ? 'page' : undefined}
                 onClick={() => {
                   setSessionId(null);
+                  setLibraryFilter('all');
                   setScreen(s.id);
                 }}
               >
@@ -58,6 +62,11 @@ export function App({ services }: { services?: AppServices }) {
         )}
         {screen === 'home' && (
           <Home
+            onStart={() => setScreen('practice')}
+            onOpenLibrary={(filter) => {
+              setLibraryFilter(filter);
+              setScreen('library');
+            }}
             onResume={(id) => openSession(id, false)}
             onWrapUp={(id) => openSession(id, true)}
           />
@@ -75,7 +84,7 @@ export function App({ services }: { services?: AppServices }) {
               }}
             />
           ))}
-        {screen === 'library' && <Library />}
+        {screen === 'library' && <Library initialFilter={libraryFilter} />}
       </AppProvider>
     </ThemeProvider>
   );

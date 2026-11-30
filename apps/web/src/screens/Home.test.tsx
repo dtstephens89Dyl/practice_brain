@@ -169,4 +169,22 @@ describe('Home', () => {
     const tile = screen.getByText('Moved to Known, 30 days').parentElement;
     expect(tile).toHaveTextContent('1');
   });
+
+  it('home shows the four KPI tiles', async () => {
+    const user = userEvent.setup();
+    const onStart = vi.fn();
+    renderWithServices(<Home onStart={onStart} />);
+    await screen.findByText('0 sessions this week');
+    expect(document.querySelectorAll('.kpi')).toHaveLength(4);
+    expect(screen.getByRole('heading', { name: 'This week' })).toBeInTheDocument();
+    expect(screen.getByText('Tempo gains, 30 days')).toBeInTheDocument();
+    expect(screen.getByText('Moved to Known, 30 days')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
+    expect(screen.getByText(/0 Known/)).toBeInTheDocument();
+    expect(screen.getByText(/0 Learning/)).toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start a session' });
+    expect(start).toHaveClass('key--primary');
+    await user.click(start);
+    expect(onStart).toHaveBeenCalled();
+  });
 });
