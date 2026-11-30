@@ -8,13 +8,17 @@ import {
   type SkippedFile,
   daysSincePlayed,
   isDue,
+  makeSpot,
+  nestSpots,
   otherStatus,
+  spotsOf,
   statusPatch,
   type Item,
   type LibraryFilter,
   type LibrarySort,
   type NewItem,
   type ScoreRef,
+  type SpotBars,
 } from '@practice-brain/core';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useServices } from '../app/AppContext';
@@ -27,6 +31,12 @@ import { itemMeta } from './labels';
 import { TempoHistory } from '../components/TempoHistory';
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
+
+/** The last removal, for Undo: the item and any spots removed with it. */
+interface Removed {
+  item: Item;
+  spots: Item[];
+}
 
 function tempoText(item: Item, onSetGoal?: () => void) {
   const now = item.tempo === undefined ? '—' : String(item.tempo);
@@ -70,7 +80,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   const [items, setItems] = useState<Item[] | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const [confirming, setConfirming] = useState(false);
-  const [removed, setRemoved] = useState<Item | null>(null);
+  const [removed, setRemoved] = useState<Removed | null>(null);
   /** Items just switched to Learning without a goal: their row asks for one. */
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
   const [query, setQuery] = useState('');
@@ -183,29 +193,48 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     });
     // A stored file the item no longer links to is deleted with its bytes.
     const old = original.score;
-    if (old?.kind === 'file' && (score?.kind !== 'file' || score.fileId !== old.fileId)) {
+    // NOT-6: spots share their parent's file, so it stays while any item links to it.
+    const shared = (fileId: string) =>
+      (items ?? []).some(
+        (i) => i.id !== original.id && i.score?.kind === 'file' && i.score.fileId === fileId,
+      );
+    if (
+      old?.kind === 'file' &&
+      (score?.kind !== 'file' || score.fileId !== old.fileId) &&
+      !shared(old.fileId)
+    ) {
       await repositories.scoreFiles.delete(old.fileId);
     }
     reload();
     setMode({ kind: 'list' });
   }
 
-  async function remove(item: Item) {
-    await repositories.items.delete(item.id);
-    setConfirming(false);
-    setRemoved(item);
+  /** NOT-6: a problem spot from the parent's bars, listed under it. */
+  async function addSpot(parent: Item, bars: SpotBars) {
+    await repositories.items.create(makeSpot(parent, bars));
     reload();
     setMode({ kind: 'list' });
   }
 
-  async function undoRemove(item: Item) {
-    await repositories.items.restore(item.id);
+  /** Removes an item, and its spots too when `withSpots`; Undo brings them all back. */
+  async function remove(item: Item, withSpots = false) {
+    const spots = withSpots ? spotsOf(items ?? [], item.id) : [];
+    for (const i of [item, ...spots]) await repositories.items.delete(i.id);
+    setConfirming(false);
+    setRemoved({ item, spots });
+    reload();
+    setMode({ kind: 'list' });
+  }
+
+  async function undoRemove({ item, spots }: Removed) {
+    for (const i of [item, ...spots]) await repositories.items.restore(i.id);
     setRemoved(null);
     reload();
   }
 
   if (mode.kind === 'edit') {
     const { item } = mode;
+    const spotCount = spotsOf(items ?? [], item.id).length;
     return (
       <main className="page">
         <ItemEditor
@@ -215,13 +244,23 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
           onSave={(next, upload) => save(item, next, upload)}
           onCancel={() => setMode({ kind: 'list' })}
           onRemove={() => setConfirming(true)}
+          onMakeSpot={(bars) => addSpot(item, bars)}
         />
         <TempoHistory itemId={item.id} />
-        {confirming && (
+        {confirming && spotCount === 0 && (
           <ConfirmDialog
             message={`Remove ${item.name} from your library? Past sessions keep their history.`}
             confirmLabel="Remove"
             onConfirm={() => void remove(item)}
+            onCancel={cancelRemove}
+          />
+        )}
+        {confirming && spotCount > 0 && (
+          <ConfirmDialog
+            message={`Remove ${item.name} from your library? It has ${spotCount === 1 ? 'a spot' : `${spotCount} spots`}. Remove ${spotCount === 1 ? 'it' : 'them'} too? Past sessions keep their history.`}
+            confirmLabel="Remove spots too"
+            onConfirm={() => void remove(item, true)}
+            alternative={{ label: 'Keep spots', onClick: () => void remove(item) }}
             onCancel={cancelRemove}
           />
         )}
@@ -243,7 +282,9 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   }
 
   const today = now();
-  const shown = items === null ? [] : browseLibrary(items, { filter, query, sort }, today);
+  // NOT-6: spots sit under their parent when both are shown.
+  const shown =
+    items === null ? [] : nestSpots(browseLibrary(items, { filter, query, sort }, today));
   return (
     <main className="page">
       <header className="page__header">
@@ -337,7 +378,10 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
       {shown.length > 0 && (
         <ul className="library" aria-label="Library items">
           {shown.map((item) => (
-            <li key={item.id} className="library__row">
+            <li
+              key={item.id}
+              className={`library__row${item.parentId !== undefined ? ' library__row--spot' : ''}`}
+            >
               <div className="library__title">
                 <button
                   type="button"
@@ -363,8 +407,12 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
 
       {removed !== null && (
         <Toast
-          key={removed.id}
-          message={`Removed ${removed.name}.`}
+          key={removed.item.id}
+          message={
+            removed.spots.length === 0
+              ? `Removed ${removed.item.name}.`
+              : `Removed ${removed.item.name} and its spots.`
+          }
           actionLabel="Undo"
           onAction={() => void undoRemove(removed)}
           onDismiss={dismissToast}

@@ -18,6 +18,10 @@ class FakeApi {
   destroy = vi.fn();
   error = { on: vi.fn() };
   renderFinished = { on: vi.fn() };
+  // NOT-6: the editor picks spot bars by dragging on a saved score.
+  beatMouseDown = { on: vi.fn() };
+  beatMouseMove = { on: vi.fn() };
+  beatMouseUp = { on: vi.fn() };
   scoreLoaded = {
     on: vi.fn((handler: (score: { tracks: { name: string }[] }) => void) => {
       this.loaded = handler;

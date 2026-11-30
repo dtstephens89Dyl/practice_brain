@@ -5,10 +5,18 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** A second choice between Cancel and the confirm key (NOT-6: keep the spots). */
+  alternative?: { label: string; onClick: () => void };
 }
 
 /** A small modal sheet asking to confirm a step. Escape cancels. */
-export function ConfirmDialog({ message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  message,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  alternative,
+}: ConfirmDialogProps) {
   const id = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -31,6 +39,11 @@ export function ConfirmDialog({ message, confirmLabel, onConfirm, onCancel }: Co
           <button ref={cancelRef} type="button" className="key" onClick={onCancel}>
             Cancel
           </button>
+          {alternative !== undefined && (
+            <button type="button" className="key" onClick={alternative.onClick}>
+              {alternative.label}
+            </button>
+          )}
           <button type="button" className="key key--primary" onClick={onConfirm}>
             {confirmLabel}
           </button>

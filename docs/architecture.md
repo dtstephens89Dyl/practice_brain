@@ -81,6 +81,8 @@ interface Item {
   dueAt?: ISODate;           // next review date (GEN-8); unset = lastPlayedAt + interval, or now
   rotateKeys?: boolean;      // move to the next key after each play (GEN-7); unset = on for scales
   fromMemory?: boolean;      // hide the score in sessions until Peek (SES-11); dropped without a score
+  parentId?: UUID;           // a problem spot's parent item (NOT-6)
+  bars?: { start: number; end: number }; // a spot's bars of the parent's score, 1-based, inclusive
   lastPlayedAt?: ISODate;    // set when an entry is logged with any outcome except 'skipped'
   statusChangedAt?: ISODate; // when status last changed (for Learning → Known KPI)
   createdAt: ISODate;
@@ -224,6 +226,8 @@ Generated scales (NOT-3): core `scales.ts` spells a scale in a key (letter by le
 Backups (FND-6): Settings has "Export backup" and "Import backup". Export reads every record from all four tables, soft-deleted ones included, through `repositories.backup.exportAll()`, and core's `toBackup` writes a `BackupV1` file (`format: 'practice-brain-backup'`, `version: 1`, `exportedAt`, the four tables, score bytes as base64) named `practice-brain-backup-YYYY-MM-DD.json`. Import parses the JSON with core's pure `parseBackup`, which refuses anything that isn't a backup or comes from a newer version, shows what it holds ("42 items, 118 sessions, 6 score files", live records), and after a confirm calls `repositories.backup.replaceAll()`, which clears and rewrites all four tables in one transaction, keeping ids and timestamps. The date of the last export is kept in `localStorage` on this device ("Last exported 12 Nov" or "Never exported").
 
 Rotating keys (GEN-7): a session entry is played in the item's key when the session opened (`entry.key`), and a generated scale score is drawn in that key rather than the key saved on the score. The editor's "Rotate keys" checkbox sits beside Current key.
+
+Problem spots (NOT-6, `spots.ts`): a saved item with an alphaTex or file score offers "Make a spot" on its Score tab, with Start bar and End bar pickers that dragging across bars on the score also fills (`ScoreView`'s `onBars`, from alphaTab's beat mouse events). `makeSpot(parent, bars)` gives a Learning item of the parent's type named "Song name · bars 9–12", with `parentId`, `bars`, the parent's keys, current key, tonality, genre, tags, score and target, and a tempo 20% below the parent's. The library lists spots under their parent (`nestSpots`). Removing a parent with spots asks whether to remove them too; Undo restores everything removed. A score file stays stored while any item (a spot) still links to it.
 
 From memory (SES-11): the Score tab offers "Play from memory" once the item has a score. In a session such an item's score area says "From memory" with a Peek key (P); Peek shows the score for the rest of the entry and marks the entry `peeked`. `fromMemoryCount(items, entries)` in core gives "From memory: 5 of 8" for the Progress tab (PRG-9): items set to from memory, and those whose latest played entry (skips ignored) was Nailed or Done without a peek.
 

@@ -12,12 +12,16 @@ export function ItemScore({
   onTracks,
   playback,
   controls,
+  onBars,
+  onBarCount,
 }: {
   score: ScoreRef;
   label: string;
   onTracks?: (names: string[]) => void;
   playback?: ComponentProps<typeof LazyScoreView>['playback'];
   controls?: ReactNode;
+  onBars?: ComponentProps<typeof LazyScoreView>['onBars'];
+  onBarCount?: (count: number) => void;
 }) {
   const { repositories } = useServices();
   const fileId = score.kind === 'file' ? score.fileId : undefined;
@@ -58,6 +62,8 @@ export function ItemScore({
       onTracks={onTracks}
       playback={playback}
       controls={controls}
+      onBars={onBars}
+      onBarCount={onBarCount}
     />
   );
 }
