@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeItem, validateItem } from '../src/index';
+import { normalizeItem, otherStatus, statusPatch, validateItem } from '../src/index';
 import { newItem } from './fixtures';
 
 describe('library items', () => {
@@ -34,5 +34,17 @@ describe('library items', () => {
     expect(item.name).toBe('Blues lick');
     expect(item.keys).toEqual(['A', 'D']);
     expect(item.tags).toEqual(['bends']);
+  });
+});
+
+describe('status changes', () => {
+  it('changing status sets statusChangedAt', () => {
+    const now = new Date('2026-11-30T09:00:00.000Z');
+    expect(statusPatch({ status: 'learning' }, 'known', now)).toEqual({
+      status: 'known',
+      statusChangedAt: '2026-11-30T09:00:00.000Z',
+    });
+    expect(statusPatch({ status: 'known' }, 'known', now)).toEqual({});
+    expect(otherStatus('known')).toBe('learning');
   });
 });
