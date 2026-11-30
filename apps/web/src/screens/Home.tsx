@@ -3,13 +3,16 @@ import {
   endSession,
   findResumable,
   resumePrompt,
+  practisedDaysThisWeek,
   sessionsThisWeek,
+  type Session,
   type Resumable,
 } from '@practice-brain/core';
 import { useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { SoundToggle } from '../app/SoundToggle';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { WeekBoxes } from '../components/WeekBoxes';
 
 interface HomeProps {
   /** Opens an interrupted session at its first unlogged item. */
@@ -22,7 +25,7 @@ interface HomeProps {
 export function Home({ onResume, onWrapUp }: HomeProps) {
   const { repositories, now } = useServices();
   const [resumable, setResumable] = useState<Resumable>();
-  const [weekCount, setWeekCount] = useState<number>();
+  const [sessions, setSessions] = useState<Session[]>();
 
   // Ends sessions left open over 12 hours, and offers to pick up a recent one.
   useEffect(() => {
@@ -32,7 +35,7 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
       const sessions = await repositories.sessions.list();
       if (!live) return;
       setResumable(found);
-      setWeekCount(sessionsThisWeek(sessions, now()));
+      setSessions(sessions);
     })();
     return () => {
       live = false;
@@ -42,7 +45,7 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
   async function end(sessionId: string) {
     const ended = await endSession(repositories.sessions, sessionId, now());
     setResumable(undefined);
-    setWeekCount(sessionsThisWeek(await repositories.sessions.list(), now()));
+    setSessions(await repositories.sessions.list());
     if (ended.status === 'completed') onWrapUp?.(sessionId);
   }
 
@@ -66,10 +69,11 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
           </div>
         </section>
       )}
-      {weekCount !== undefined && (
-        <p className="home__week">
-          {weekCount} {weekCount === 1 ? 'session' : 'sessions'} this week
-        </p>
+      {sessions !== undefined && (
+        <WeekBoxes
+          days={practisedDaysThisWeek(sessions, now())}
+          count={sessionsThisWeek(sessions, now())}
+        />
       )}
       <section className="settings" aria-labelledby="settings-heading">
         <h2 id="settings-heading">Settings</h2>
