@@ -15,11 +15,14 @@ import {
   type SessionEntry,
   type SessionEntryPatch,
 } from '@practice-brain/core';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useServices } from '../../app/AppContext';
+import { useWakeLock } from '../../app/wakeLock';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
+import { WrapUp } from './WrapUp';
 
 export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
   { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
@@ -95,6 +98,17 @@ function RunningSession({
     setNoteDraftState(text);
   };
   const noteOpen = noteDraft !== undefined;
+  /** Saves still in flight, so the wrap-up counts the last entry. */
+  const pending = useRef(new Set<Promise<unknown>>());
+  const saved = useCallback(async () => {
+    await Promise.all(pending.current);
+  }, []);
+  const track = (p: Promise<unknown>) => {
+    pending.current.add(p);
+    void p.finally(() => pending.current.delete(p));
+  };
+  /** The "End session" confirmation is open. */
+  const [confirmEnd, setConfirmEnd] = useState(false);
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
 
@@ -106,6 +120,9 @@ function RunningSession({
     ),
   );
   const [clock, setClock] = useState(() => now().getTime());
+
+  // Keep the screen on while the session runs; let it sleep when paused or done.
+  useWakeLock(state.phase !== 'paused' && state.phase !== 'wrap-up');
 
   // While the timer runs, redraw once a second and let the reducer spot time-up.
   const running = state.timer.runningSince !== undefined;
@@ -145,7 +162,11 @@ function RunningSession({
     state.phase === 'logging';
 
   /** Saves the entry and applies the logging rules to its item, straight away. */
-  async function save(patch: SessionEntryPatch, atMs: number) {
+  function save(patch: SessionEntryPatch, atMs: number) {
+    track(saveNow(patch, atMs));
+  }
+
+  async function saveNow(patch: SessionEntryPatch, atMs: number) {
     if (entry === undefined || item === undefined) return;
     const saved = await repositories.sessions.updateEntry(entry.id, patch);
     const next = await repositories.items.update(
@@ -161,7 +182,7 @@ function RunningSession({
     loggedAt.current = atMs;
     dispatch({ type: 'log', outcome, at: atMs });
     setSuggestion(outcome === 'nailed' ? nailedSuggestion(tempo) : undefined);
-    void save(
+    save(
       {
         outcome,
         actualSeconds: actualSeconds(state.timer, atMs),
@@ -180,7 +201,7 @@ function RunningSession({
     if (state.phase === 'logging') {
       setHoldKey((k) => k + 1);
       if (state.outcome === 'nailed') setSuggestion(nailedSuggestion(next));
-      void save({ tempoEnd: next }, loggedAt.current);
+      save({ tempoEnd: next }, loggedAt.current);
     }
   }
   const canNote = entry !== undefined && state.phase !== 'wrap-up';
@@ -202,14 +223,17 @@ function RunningSession({
     closeNote();
     if (text === '' || entry === undefined || item === undefined) return;
     setNotes((m) => new Map(m).set(state.index, text));
-    void (async () => {
-      await repositories.sessions.updateEntry(entry.id, { note: text });
-      const next = await repositories.items.update(item.id, { lastNote: text });
-      setItems((m) => new Map(m).set(next.id, next));
-    })();
+    track(
+      (async () => {
+        await repositories.sessions.updateEntry(entry.id, { note: text });
+        const next = await repositories.items.update(item.id, { lastNote: text });
+        setItems((m) => new Map(m).set(next.id, next));
+      })(),
+    );
   }
 
   async function finish() {
+    await saved();
     if (session.status === 'in-progress') {
       await repositories.sessions.update(session.id, {
         status: 'completed',
@@ -236,7 +260,7 @@ function RunningSession({
 
   /** Keyboard and page-turner pedal (design bible, controls table). */
   function onKey(e: KeyboardEvent) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || confirmEnd) return;
     const target = e.target;
     if (
       target instanceof Element &&
@@ -312,32 +336,53 @@ function RunningSession({
             ))}
           </span>
         </span>
-        {state.phase === 'paused' ? (
-          <button
-            type="button"
-            className="key"
-            onClick={() => dispatch({ type: 'resume', at: at() })}
-          >
-            Resume
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="key"
-            onClick={() => dispatch({ type: 'pause', at: at() })}
-            disabled={
-              state.phase !== 'ready' && state.phase !== 'playing' && state.phase !== 'time-up'
-            }
-          >
-            Pause
-          </button>
-        )}
+        <span className="session__controls">
+          {state.phase !== 'wrap-up' && (
+            <button type="button" className="key key--quiet" onClick={() => setConfirmEnd(true)}>
+              End session
+            </button>
+          )}
+          {state.phase === 'paused' ? (
+            <button
+              type="button"
+              className="key"
+              onClick={() => dispatch({ type: 'resume', at: at() })}
+            >
+              Resume
+            </button>
+          ) : (
+            state.phase !== 'wrap-up' && (
+              <button
+                type="button"
+                className="key"
+                onClick={() => dispatch({ type: 'pause', at: at() })}
+                disabled={
+                  state.phase !== 'ready' && state.phase !== 'playing' && state.phase !== 'time-up'
+                }
+              >
+                Pause
+              </button>
+            )
+          )}
+        </span>
       </header>
+      {confirmEnd && (
+        <ConfirmDialog
+          message="End the session here? Items you haven't played stay unplayed."
+          confirmLabel="End session"
+          onCancel={() => setConfirmEnd(false)}
+          onConfirm={() => {
+            setConfirmEnd(false);
+            setNoteDraft(undefined);
+            dispatch({ type: 'end', at: at() });
+          }}
+        />
+      )}
 
       {state.phase === 'wrap-up' ? (
         <section className="session__main">
-          <div className="sheet session__sheet">
-            <h1 className="session__name">Session done</h1>
+          <div className="sheet session__sheet session__sheet--wrapup">
+            <WrapUp session={session} saved={saved} />
           </div>
         </section>
       ) : (
@@ -434,7 +479,7 @@ function RunningSession({
       <footer className="session__actions" aria-label="Actions">
         {state.phase === 'wrap-up' && (
           <button type="button" className="key key--primary action" onClick={() => void finish()}>
-            Finish
+            Save and finish
           </button>
         )}
         {phase === 'ready' && (

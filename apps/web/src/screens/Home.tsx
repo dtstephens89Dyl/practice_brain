@@ -3,6 +3,7 @@ import {
   endSession,
   findResumable,
   resumePrompt,
+  sessionsThisWeek,
   type Resumable,
 } from '@practice-brain/core';
 import { useEffect, useState } from 'react';
@@ -21,13 +22,18 @@ interface HomeProps {
 export function Home({ onResume, onWrapUp }: HomeProps) {
   const { repositories, now } = useServices();
   const [resumable, setResumable] = useState<Resumable>();
+  const [weekCount, setWeekCount] = useState<number>();
 
   // Ends sessions left open over 12 hours, and offers to pick up a recent one.
   useEffect(() => {
     let live = true;
-    void findResumable(repositories.sessions, now()).then((found) => {
-      if (live) setResumable(found);
-    });
+    void (async () => {
+      const found = await findResumable(repositories.sessions, now());
+      const sessions = await repositories.sessions.list();
+      if (!live) return;
+      setResumable(found);
+      setWeekCount(sessionsThisWeek(sessions, now()));
+    })();
     return () => {
       live = false;
     };
@@ -36,6 +42,7 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
   async function end(sessionId: string) {
     const ended = await endSession(repositories.sessions, sessionId, now());
     setResumable(undefined);
+    setWeekCount(sessionsThisWeek(await repositories.sessions.list(), now()));
     if (ended.status === 'completed') onWrapUp?.(sessionId);
   }
 
@@ -59,7 +66,11 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
           </div>
         </section>
       )}
-      <p>Your practice notebook. The library and sessions are on their way.</p>
+      {weekCount !== undefined && (
+        <p className="home__week">
+          {weekCount} {weekCount === 1 ? 'session' : 'sessions'} this week
+        </p>
+      )}
       <section className="settings" aria-labelledby="settings-heading">
         <h2 id="settings-heading">Settings</h2>
         <ThemeToggle />

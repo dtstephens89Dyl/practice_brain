@@ -184,3 +184,7 @@ In `packages/core/src/progress.ts`, pure functions over items, sessions and entr
 ## Resume rules (core)
 
 In `packages/core/src/resume.ts`. When the app opens, `findResumable(sessions, now)` ends every in-progress session that started more than 12 hours ago and returns the latest remaining one, with the index of its first unlogged entry (`firstUnloggedIndex`). Ending early, from Home or automatically, uses `endStatus`: `completed` if any entry has an outcome, else `abandoned`, and sets `endedAt`.
+
+## Wrap-up (core)
+
+`wrapUpSummary({ entries, allEntries, items, now })` in `packages/core/src/wrapup.ts` builds the wrap-up from logged entries only (skipped and unplayed entries add no minutes): whole minutes played, tempo changes per item ("A Dorian 108 → 112 ▲4"), the Nailed it suggestions, items ready to mark Known (`isReadyToMarkKnown` in `progress.ts`), and up to 5 stale items the next session will favour, most stale first. The web app holds a screen wake lock (`apps/web/src/app/wakeLock.ts`) while a session runs, releases it on pause and at wrap-up, and asks again when the tab becomes visible.
