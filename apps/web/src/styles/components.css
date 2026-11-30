@@ -455,7 +455,7 @@
 
 .modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
@@ -501,6 +501,13 @@
 
 .split__learning {
   background: var(--ink-soft);
+  border-radius: 2px;
+}
+
+/* Mix (GEN-9): one neutral bar, no split. */
+.split__any {
+  flex-grow: 1;
+  background: var(--rule);
   border-radius: 2px;
 }
 

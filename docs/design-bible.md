@@ -118,7 +118,7 @@ The core set, enough to build the session, library and wrap-up screens.
 | Tempo nudge | − and + keys either side of the bpm, steps of 4 bpm | Rest, pressed, at goal | Hardware Panel |
 | Up next | Fraunces 28 px name with chip, on a ruled strip under the sheet | Next item, last item ("Last one") | Journal |
 | Toggle chips | Pill chips in a wrapping row (item editor Keys and Technique tags), 44 px tall. Off: `--ink-soft` on `--rule` outline. On: solid `--ink`. A value that isn't valid is struck through in `--alert` | Off, on, invalid | Journal |
-| Mode selector | Three large segmented keys: Just Play, Practice, Challenge, each with its Known/Learning split shown as a bar | Selected uses `--pencil` border | Hardware Panel |
+| Mode selector | Four large segmented keys: Just Play, Practice, Challenge, Mix. Each shows its Known/Learning split as a bar; Mix shows one neutral `--rule` bar labelled "Any" | Selected uses `--pencil` border | Hardware Panel |
 | Library row | One ruled line per item: name, chip, key progress (5/12), tempo / goal, days since played | Default, due ("14 days" in `--alert`), selected | Journal + Coach |
 
 ## KPIs and data display
