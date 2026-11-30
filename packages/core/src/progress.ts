@@ -165,3 +165,28 @@ export function tempoHistory(
   }
   return [...bySession.values()].slice(-limit);
 }
+
+/** Items moved to Known in the last `days` days (status known, statusChangedAt in the period). */
+export function knownMoves(
+  items: readonly Pick<Item, 'status' | 'statusChangedAt' | 'deletedAt'>[],
+  now: Date,
+  days = TEMPO_PERIOD_DAYS,
+): number {
+  const from = now.getTime() - days * DAY_MS;
+  return items.filter((i) => {
+    if (i.status !== 'known' || i.deletedAt !== undefined || i.statusChangedAt === undefined)
+      return false;
+    const t = Date.parse(i.statusChangedAt);
+    return t >= from && t <= now.getTime();
+  }).length;
+}
+
+/** Library items ready to mark Known, in library order. */
+export function readyToMarkKnown<
+  I extends Pick<Item, 'id' | 'status' | 'targetTempo' | 'deletedAt'>,
+>(items: readonly I[], entries: Parameters<typeof isReadyToMarkKnown>[1]): I[] {
+  return items.filter((i) => i.deletedAt === undefined && isReadyToMarkKnown(i, entries));
+}
+
+/** The prompt shown beside a ready item (design bible voice). */
+export const READY_PROMPT = 'Ready to mark Known? 3 sessions at goal.';

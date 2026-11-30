@@ -1,22 +1,28 @@
 import {
   APP_NAME,
+  READY_PROMPT,
+  TEMPO_PERIOD_DAYS,
   endSession,
   findResumable,
-  resumePrompt,
   gainLabel,
+  knownMoves,
   practisedDaysThisWeek,
-  totalTempoGain,
-  TEMPO_PERIOD_DAYS,
+  readyToMarkKnown,
+  resumePrompt,
   sessionsThisWeek,
-  type Session,
+  statusPatch,
+  totalTempoGain,
+  type Item,
   type Resumable,
+  type Session,
+  type SessionEntry,
 } from '@practice-brain/core';
 import { useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
 import { SoundToggle } from '../app/SoundToggle';
-import { ThemeToggle } from '../theme/ThemeToggle';
 import { KpiTile } from '../components/KpiTile';
 import { WeekBoxes } from '../components/WeekBoxes';
+import { ThemeToggle } from '../theme/ThemeToggle';
 
 interface HomeProps {
   /** Opens an interrupted session at its first unlogged item. */
@@ -25,39 +31,53 @@ interface HomeProps {
   onWrapUp?: (sessionId: string) => void;
 }
 
-/** Placeholder Home screen. The real one (library balance, week boxes) comes later. */
+interface Records {
+  sessions: Session[];
+  items: Item[];
+  entries: SessionEntry[];
+}
+
+/** Home: the week, the few numbers that matter, and anything waiting on you. */
 export function Home({ onResume, onWrapUp }: HomeProps) {
   const { repositories, now } = useServices();
   const [resumable, setResumable] = useState<Resumable>();
-  const [sessions, setSessions] = useState<Session[]>();
-  const [tempoGain, setTempoGain] = useState<number>();
+  const [records, setRecords] = useState<Records>();
+  const [version, setVersion] = useState(0);
 
-  // Ends sessions left open over 12 hours, and offers to pick up a recent one.
+  // Ends sessions left open over 12 hours and offers to pick up a recent one,
+  // then reads what the week boxes and tiles need.
   useEffect(() => {
     let live = true;
     void (async () => {
       const found = await findResumable(repositories.sessions, now());
-      const sessions = await repositories.sessions.list();
-      if (!live) return;
-      setResumable(found);
-      setSessions(sessions);
-      const [items, entries] = await Promise.all([
+      const [sessions, items, entries] = await Promise.all([
+        repositories.sessions.list(),
         repositories.items.list(),
         repositories.sessions.listAllEntries(),
       ]);
-      if (live) setTempoGain(totalTempoGain(items, entries, now()));
+      if (!live) return;
+      setResumable(found);
+      setRecords({ sessions, items, entries });
     })();
     return () => {
       live = false;
     };
-  }, [repositories, now]);
+  }, [repositories, now, version]);
 
   async function end(sessionId: string) {
     const ended = await endSession(repositories.sessions, sessionId, now());
-    setResumable(undefined);
-    setSessions(await repositories.sessions.list());
+    setVersion((v) => v + 1);
     if (ended.status === 'completed') onWrapUp?.(sessionId);
   }
+
+  async function markKnown(item: Item) {
+    await repositories.items.update(item.id, statusPatch(item, 'known', now()));
+    setVersion((v) => v + 1);
+  }
+
+  const at = now();
+  const ready = records === undefined ? [] : readyToMarkKnown(records.items, records.entries);
+  const gain = records === undefined ? 0 : totalTempoGain(records.items, records.entries, at);
 
   return (
     <main className="home">
@@ -79,20 +99,41 @@ export function Home({ onResume, onWrapUp }: HomeProps) {
           </div>
         </section>
       )}
-      {sessions !== undefined && (
-        <WeekBoxes
-          days={practisedDaysThisWeek(sessions, now())}
-          count={sessionsThisWeek(sessions, now())}
-        />
-      )}
-      {tempoGain !== undefined && (
-        <div className="kpis">
-          <KpiTile
-            label={`Tempo gains, ${TEMPO_PERIOD_DAYS} days`}
-            value={`${gainLabel(tempoGain)} bpm`}
-            positive={tempoGain > 0}
+      {records !== undefined && (
+        <>
+          <WeekBoxes
+            days={practisedDaysThisWeek(records.sessions, at)}
+            count={sessionsThisWeek(records.sessions, at)}
           />
-        </div>
+          <div className="kpis">
+            <KpiTile
+              label={`Tempo gains, ${TEMPO_PERIOD_DAYS} days`}
+              value={`${gainLabel(gain)} bpm`}
+              positive={gain > 0}
+            />
+            <KpiTile
+              label={`Moved to Known, ${TEMPO_PERIOD_DAYS} days`}
+              value={knownMoves(records.items, at)}
+            />
+          </div>
+          {ready.length > 0 && (
+            <section className="sheet ready" aria-labelledby="ready-heading">
+              <h2 id="ready-heading" className="label">
+                {READY_PROMPT}
+              </h2>
+              <ul className="ready__list">
+                {ready.map((item) => (
+                  <li key={item.id} className="ready__item">
+                    <span className="ready__name">{item.name}</span>
+                    <button type="button" className="key" onClick={() => void markKnown(item)}>
+                      Mark Known
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
       <section className="settings" aria-labelledby="settings-heading">
         <h2 id="settings-heading">Settings</h2>

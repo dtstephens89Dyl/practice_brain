@@ -1,4 +1,5 @@
 import {
+  READY_PROMPT,
   statusPatch,
   tempoGainLine,
   wrapUpSummary,
@@ -74,7 +75,7 @@ export function WrapUp({ session, saved }: { session: Session; saved: () => Prom
       {summary.readyToMarkKnown.length > 0 && (
         <section aria-labelledby="ready-heading">
           <h2 id="ready-heading" className="label">
-            Ready to mark Known? 3 sessions at goal.
+            {READY_PROMPT}
           </h2>
           <ul className="wrapup__list">
             {summary.readyToMarkKnown.map((item) => (

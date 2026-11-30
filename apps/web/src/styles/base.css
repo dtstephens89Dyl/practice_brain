@@ -116,3 +116,26 @@ h2 {
   flex-wrap: wrap;
   gap: var(--space-4);
 }
+
+.ready {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ready__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ready__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ready__name {
+  font: 600 22px/1.2 var(--font-names);
+}
