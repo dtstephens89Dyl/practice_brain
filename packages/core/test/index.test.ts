@@ -24,11 +24,13 @@ describe('core public API', () => {
       'MODE_LABELS',
       'NEVER_PLAYED_DAYS',
       'NOTE_MAX_LENGTH',
+      'OVERTIME_AFTER_MS',
       'RecordNotFoundError',
       'SESSION_LENGTHS',
       'SESSION_MODES',
       'STALE_DAYS',
       'STRUGGLED_MULTIPLIER',
+      'actualSeconds',
       'browseLibrary',
       'byCreatedAt',
       'cleanList',
@@ -59,6 +61,7 @@ describe('core public API', () => {
       'stampRestore',
       'stampUpdate',
       'statusPatch',
+      'timerReading',
       'validateItem',
     ]);
     expect(core.APP_NAME).toBe('Practice Brain');

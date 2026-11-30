@@ -1,7 +1,6 @@
 import {
   MODE_LABELS,
   initialSessionState,
-  remainingMs,
   sessionReducer,
   type Item,
   type Outcome,
@@ -11,7 +10,8 @@ import {
 import { useEffect, useReducer, useState } from 'react';
 import { useServices } from '../../app/AppContext';
 import { StatusChip } from '../../components/StatusChip';
-import { formatClock } from './format';
+import { playClick, readSoundOn } from '../../app/sound';
+import { Timer } from './Timer';
 
 export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
   { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
@@ -71,6 +71,11 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
     return () => clearInterval(id);
   }, [running, now]);
 
+  // One optional click at time up, only when sound is turned on.
+  useEffect(() => {
+    if (state.phase === 'time-up' && readSoundOn()) playClick();
+  }, [state.phase]);
+
   // Logging moves on by itself after 4 seconds.
   useEffect(() => {
     if (state.phase !== 'logging') return;
@@ -83,7 +88,7 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
   const item = entry === undefined ? undefined : items.get(entry.itemId);
   const nextEntry = entries[state.index + 1];
   const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
-  const remaining = remainingMs(state.timer, running ? clock : at());
+  const readAt = running ? clock : at();
   const phase = state.phase === 'paused' ? (state.pausedFrom ?? 'ready') : state.phase;
   const showLogKeys = phase === 'playing' || phase === 'time-up' || phase === 'logging';
 
@@ -156,10 +161,7 @@ function RunningSession({ session, entries, items, onExit }: Loaded & { onExit: 
           <div className="session__readouts">
             <div className="readout">
               <span className="label">Time</span>
-              <span className={`timer${phase === 'time-up' ? ' timer--up' : ''}`} role="timer">
-                {formatClock(Math.max(0, remaining))}
-              </span>
-              {state.phase === 'paused' && <span className="paused-mark">paused</span>}
+              <Timer timer={state.timer} at={readAt} paused={state.phase === 'paused'} />
             </div>
             <div className="readout">
               <span className="label">Tempo</span>
