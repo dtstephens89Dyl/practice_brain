@@ -70,7 +70,7 @@ describe('Tempo nudge', () => {
 
   it('a nudge during logging restarts the 4 seconds', async () => {
     const { services, sessionId } = await open(100, 120);
-    vi.useFakeTimers({ now: new Date('2026-11-30T09:00:00.000Z') });
+    vi.useFakeTimers({ now: Date.now() }); // the real clock, which the seeded session used
     fireEvent.click(screen.getByRole('button', { name: 'Start item' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nailed it' }));
     await act(async () => {

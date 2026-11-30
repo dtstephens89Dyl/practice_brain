@@ -15,9 +15,10 @@ async function playFirstItem() {
     seeded.services,
   );
   const start = await screen.findByRole('button', { name: 'Start item' });
-  vi.useFakeTimers({ now: new Date('2026-11-30T09:00:00.000Z') });
+  const startedAt = Date.now();
+  vi.useFakeTimers({ now: startedAt }); // the real clock, which the seeded session used
   fireEvent.click(start);
-  return seeded;
+  return { ...seeded, startedAt };
 }
 
 /** Lets the repository promises settle under fake timers. */
@@ -28,7 +29,7 @@ const flush = () =>
 
 describe('Log the outcome', () => {
   it('saves the outcome, time, key and tempo straight away and updates the item', async () => {
-    const { services, sessionId, itemIds } = await playFirstItem();
+    const { services, sessionId, itemIds, startedAt } = await playFirstItem();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(90_000);
     });
@@ -44,7 +45,7 @@ describe('Log the outcome', () => {
       tempoEnd: 100,
     });
     const item = await services.repositories.items.get(itemIds[0] ?? '');
-    expect(item?.lastPlayedAt).toBe('2026-11-30T09:01:30.000Z');
+    expect(item?.lastPlayedAt).toBe(new Date(startedAt + 90_000).toISOString());
   });
 
   it('skip does not count as playing', async () => {

@@ -10,6 +10,7 @@ A practice manager for guitar. It keeps a library of what you are working on (sc
 | [docs/architecture.md](docs/architecture.md) | Stack, repo layout, data model, generator / logging / progress rules |
 | [docs/user-stories.md](docs/user-stories.md) | Every MVP story with acceptance criteria, named tests and build order |
 | [docs/design-bible.md](docs/design-bible.md) | Colours, type, layout, components, session states, controls, copy |
+| [docs/process.md](docs/process.md) | Branches, PRs, previews, deploys and rollback |
 
 The specs in `architecture.md` are the source of truth for behaviour. If a story and the spec disagree, stop and ask rather than guessing.
 
@@ -40,11 +41,13 @@ Do not add Next.js, a backend server, Tailwind or another CSS framework, or a st
 ## How to pick up a story
 
 1. Find the next story in the build order in `docs/user-stories.md` (or the GitHub issue with its ID, e.g. `GEN-3`).
-2. Create a branch named after it, e.g. `gen-3-weighted-selection`.
+2. Create a branch from the latest `main`, named after the story, e.g. `gen-3-weighted-selection`.
 3. Write the named tests first, using the exact `it(...)` strings from the story.
 4. Implement until all acceptance criteria hold and `npm run typecheck`, `npm run lint` and `npm test` pass.
-5. Open a PR titled `GEN-3: Weighted random with staleness rotation`, listing each acceptance criterion as a checked box. Close the issue from the PR.
+5. Open a PR **into `main`** titled `GEN-3: Weighted random with staleness rotation`, listing each acceptance criterion as a checked box. Close the issue from the PR.
 6. If you change behaviour, update the relevant doc in the same PR.
+
+**Every PR targets `main`; never stack a PR onto another story's branch.** `main` is what Vercel deploys to production. Full process, including previews, merging and rollback: [docs/process.md](docs/process.md).
 
 ## Commands
 

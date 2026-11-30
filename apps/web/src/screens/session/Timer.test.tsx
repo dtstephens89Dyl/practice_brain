@@ -15,7 +15,7 @@ async function startItem() {
   renderWithServices(<SessionScreen sessionId={sessionId} onExit={() => {}} />, services);
   const start = await screen.findByRole('button', { name: 'Start item' });
   // Fake the clock only once the screen has loaded (findBy polls with real timers).
-  vi.useFakeTimers({ now: new Date('2026-11-30T09:00:00.000Z') });
+  vi.useFakeTimers({ now: Date.now() }); // the real clock, which the seeded session used
   fireEvent.click(start);
 }
 
