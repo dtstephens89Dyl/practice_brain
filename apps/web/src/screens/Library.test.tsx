@@ -406,3 +406,24 @@ describe('Library: genre', () => {
     expect(saved?.genre).toBe('Blues');
   });
 });
+
+describe('Library: clearing a genre', () => {
+  it('a cleared genre is removed from the item', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const created = await services.repositories.items.create({
+      name: 'Shuffle riff',
+      type: 'lick',
+      status: 'learning',
+      keys: [],
+      tags: [],
+      genre: 'Blues',
+    });
+    renderWithServices(<Library />, services);
+    await user.click(await screen.findByRole('button', { name: 'Shuffle riff' }));
+    await user.clear(screen.getByLabelText('Genre'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('list', { name: 'Library items' });
+    expect((await services.repositories.items.get(created.id))?.genre).toBeUndefined();
+  });
+});

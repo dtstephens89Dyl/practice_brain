@@ -124,6 +124,8 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     // Fields the form can clear are sent as undefined so the update removes them.
     await repositories.items.update(original.id, {
       currentKey: undefined,
+      tonality: undefined,
+      genre: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,
