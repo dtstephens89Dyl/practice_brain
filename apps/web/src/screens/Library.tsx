@@ -1,33 +1,75 @@
-import { daysSincePlayed, type Item, type NewItem } from '@practice-brain/core';
+import {
+  STALE_DAYS,
+  browseLibrary,
+  daysSincePlayed,
+  otherStatus,
+  statusPatch,
+  type Item,
+  type LibraryFilter,
+  type LibrarySort,
+  type NewItem,
+  type ScoreRef,
+} from '@practice-brain/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useServices } from '../app/AppContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusChip } from '../components/StatusChip';
-import { ItemEditor } from './ItemEditor';
+import { Toast } from '../components/Toast';
+import { ItemEditor, type ScoreUpload } from './ItemEditor';
+import { TempoHistory } from '../components/TempoHistory';
 
-type Mode = { kind: 'list' } | { kind: 'add' };
+type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
 
-function tempoText(item: Item) {
+function tempoText(item: Item, onSetGoal?: () => void) {
   const now = item.tempo === undefined ? '—' : String(item.tempo);
   if (item.targetTempo !== undefined) return <>{`${now} / ${item.targetTempo} bpm`}</>;
   return (
     <>
       {`${now} bpm `}
-      {item.status === 'learning' && <span className="muted">no goal</span>}
+      {item.status === 'learning' &&
+        (onSetGoal === undefined ? (
+          <span className="muted">no goal</span>
+        ) : (
+          <button type="button" className="link" onClick={onSetGoal}>
+            Set a goal tempo?
+          </button>
+        ))}
     </>
   );
 }
 
-function playedText(item: Item, now: Date) {
+const FILTERS: { value: LibraryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'known', label: 'Known' },
+  { value: 'learning', label: 'Learning' },
+  { value: 'stale', label: 'Stale' },
+];
+
+/** Days since played; "New" if never played. Stale (14+ days) shows in --alert. */
+function Played({ item, now }: { item: Item; now: Date }) {
   const days = daysSincePlayed(item, now);
-  if (days === undefined) return 'New';
-  return days === 1 ? '1 day' : `${days} days`;
+  if (days === undefined) return <span className="library__played">New</span>;
+  return (
+    <span className={`library__played${days >= STALE_DAYS ? ' alert' : ''}`}>
+      {days === 1 ? '1 day' : `${days} days`}
+    </span>
+  );
 }
 
 /** The practice library: every item as one ruled line. */
-export function Library() {
+export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilter } = {}) {
   const { repositories, now } = useServices();
   const [items, setItems] = useState<Item[] | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
+  const [confirming, setConfirming] = useState(false);
+  const [removed, setRemoved] = useState<Item | null>(null);
+  /** Items just switched to Learning without a goal: their row asks for one. */
+  const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<LibrarySort>('stale');
+  const [askGoal, setAskGoal] = useState<ReadonlySet<string>>(new Set());
+  const dismissToast = useCallback(() => setRemoved(null), []);
+  const cancelRemove = useCallback(() => setConfirming(false), []);
 
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -42,10 +84,96 @@ export function Library() {
     };
   }, [repositories, version]);
 
-  async function add(item: NewItem) {
-    await repositories.items.create(item);
+  /** Stores a chosen score file against an item and returns the link to it. */
+  async function storeFile(itemId: string, upload: ScoreUpload): Promise<ScoreRef> {
+    const { track, ...file } = upload;
+    const stored = await repositories.scoreFiles.create({ ...file, itemId });
+    return {
+      kind: 'file',
+      fileId: stored.id,
+      fileName: stored.fileName,
+      format: stored.format,
+      ...(track === undefined ? {} : { track }),
+    };
+  }
+
+  async function add(item: NewItem, upload?: ScoreUpload) {
+    const created = await repositories.items.create(item);
+    if (upload !== undefined) {
+      await repositories.items.update(created.id, { score: await storeFile(created.id, upload) });
+    }
     reload();
     setMode({ kind: 'list' });
+  }
+
+  async function toggleStatus(item: Item) {
+    const next = otherStatus(item.status);
+    await repositories.items.update(item.id, statusPatch(item, next, now()));
+    setAskGoal((ids) => {
+      const out = new Set(ids);
+      if (next === 'learning' && item.targetTempo === undefined) out.add(item.id);
+      else out.delete(item.id);
+      return out;
+    });
+    reload();
+  }
+
+  async function save(original: Item, item: NewItem, upload?: ScoreUpload) {
+    const score = upload === undefined ? item.score : await storeFile(original.id, upload);
+    // Fields the form can clear are sent as undefined so the update removes them.
+    await repositories.items.update(original.id, {
+      currentKey: undefined,
+      tempo: undefined,
+      targetTempo: undefined,
+      ...item,
+      score,
+      ...statusPatch(original, item.status, now()),
+    });
+    // A stored file the item no longer links to is deleted with its bytes.
+    const old = original.score;
+    if (old?.kind === 'file' && (score?.kind !== 'file' || score.fileId !== old.fileId)) {
+      await repositories.scoreFiles.delete(old.fileId);
+    }
+    reload();
+    setMode({ kind: 'list' });
+  }
+
+  async function remove(item: Item) {
+    await repositories.items.delete(item.id);
+    setConfirming(false);
+    setRemoved(item);
+    reload();
+    setMode({ kind: 'list' });
+  }
+
+  async function undoRemove(item: Item) {
+    await repositories.items.restore(item.id);
+    setRemoved(null);
+    reload();
+  }
+
+  if (mode.kind === 'edit') {
+    const { item } = mode;
+    return (
+      <main className="page">
+        <ItemEditor
+          title="Edit item"
+          initial={item}
+          onSave={(next, upload) => save(item, next, upload)}
+          onCancel={() => setMode({ kind: 'list' })}
+          onRemove={() => setConfirming(true)}
+        />
+        <TempoHistory itemId={item.id} />
+        {confirming && (
+          <ConfirmDialog
+            message={`Remove ${item.name} from your library? Past sessions keep their history.`}
+            confirmLabel="Remove"
+            onConfirm={() => void remove(item)}
+            onCancel={cancelRemove}
+          />
+        )}
+      </main>
+    );
   }
 
   if (mode.kind === 'add') {
@@ -57,30 +185,110 @@ export function Library() {
   }
 
   const today = now();
+  const shown = items === null ? [] : browseLibrary(items, { filter, query, sort }, today);
   return (
     <main className="page">
       <header className="page__header">
         <h1>Library</h1>
-        <button type="button" className="key key--primary" onClick={() => setMode({ kind: 'add' })}>
-          Add item
-        </button>
+        {items !== null && items.length > 0 && (
+          <button
+            type="button"
+            className="key key--primary"
+            onClick={() => setMode({ kind: 'add' })}
+          >
+            Add item
+          </button>
+        )}
       </header>
 
       {items !== null && items.length === 0 && (
-        <p className="empty">Nothing here yet. Add the first thing you're working on.</p>
+        <div className="empty">
+          <p>Nothing here yet. Add the first thing you're working on.</p>
+          <button
+            type="button"
+            className="key key--primary"
+            onClick={() => setMode({ kind: 'add' })}
+          >
+            Add item
+          </button>
+        </div>
       )}
 
       {items !== null && items.length > 0 && (
+        <div className="library__tools">
+          <div className="filters" role="group" aria-label="Show">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className="filter"
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="field field--inline">
+            <label htmlFor="library-search">Search</label>
+            <input
+              id="library-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Name or tag"
+            />
+          </div>
+          <div className="field field--inline">
+            <label htmlFor="library-sort">Sort</label>
+            <select
+              id="library-sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as LibrarySort)}
+            >
+              <option value="stale">Most stale first</option>
+              <option value="name">Name</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {items !== null && items.length > 0 && shown.length === 0 && (
+        <p className="muted">Nothing matches.</p>
+      )}
+
+      {shown.length > 0 && (
         <ul className="library" aria-label="Library items">
-          {items.map((item) => (
+          {shown.map((item) => (
             <li key={item.id} className="library__row">
-              <span className="library__name">{item.name}</span>
-              <StatusChip status={item.status} />
-              <span className="library__tempo">{tempoText(item)}</span>
-              <span className="library__played">{playedText(item, today)}</span>
+              <button
+                type="button"
+                className="library__name"
+                onClick={() => setMode({ kind: 'edit', item })}
+              >
+                {item.name}
+              </button>
+              <StatusChip status={item.status} onToggle={() => void toggleStatus(item)} />
+              <span className="library__tempo">
+                {tempoText(
+                  item,
+                  askGoal.has(item.id) ? () => setMode({ kind: 'edit', item }) : undefined,
+                )}
+              </span>
+              <Played item={item} now={today} />
             </li>
           ))}
         </ul>
+      )}
+
+      {removed !== null && (
+        <Toast
+          key={removed.id}
+          message={`Removed ${removed.name}.`}
+          actionLabel="Undo"
+          onAction={() => void undoRemove(removed)}
+          onDismiss={dismissToast}
+        />
       )}
     </main>
   );

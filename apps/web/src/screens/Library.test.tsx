@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { renderWithServices } from '../test/services';
+import { describe, expect, it, vi } from 'vitest';
+import { TEST_NOW, renderWithServices, testServices } from '../test/services';
 import { Library } from './Library';
 
 describe('Library: add an item', () => {
@@ -58,5 +58,252 @@ describe('Library: add an item', () => {
 
     expect(screen.getByText('Tempo should be 20–400 bpm.')).toBeInTheDocument();
     expect(await services.repositories.items.list()).toEqual([]);
+  });
+});
+
+describe('Library: edit an item', () => {
+  async function withItem() {
+    const services = testServices();
+    const created = await services.repositories.items.create({
+      name: 'A Dorian, position 5',
+      type: 'scale',
+      status: 'learning',
+      keys: ['A', 'D'],
+      currentKey: 'D',
+      tempo: 96,
+      targetTempo: 120,
+      tags: ['alt picking'],
+    });
+    renderWithServices(<Library />, services);
+    return { services, created };
+  }
+
+  it('editing an item saves the new tempo', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('A Dorian, position 5');
+    expect(screen.getByLabelText('Keys')).toHaveValue('A, D');
+    expect(screen.getByLabelText('Current key')).toHaveValue('D');
+    const tempo = screen.getByLabelText('Tempo (bpm)');
+    expect(tempo).toHaveValue(96);
+
+    await user.clear(tempo);
+    await user.type(tempo, '104');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('104 / 120 bpm')).toBeInTheDocument();
+    const saved = await services.repositories.items.get(created.id);
+    expect(saved?.tempo).toBe(104);
+    expect(saved?.currentKey).toBe('D');
+    expect(saved?.createdAt).toBe(created.createdAt);
+    expect((saved?.updatedAt ?? '') > created.updatedAt).toBe(true);
+  });
+
+  it('cancel leaves the item unchanged', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Name'));
+    await user.type(screen.getByLabelText('Name'), 'Something else');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('button', { name: 'A Dorian, position 5' })).toBeInTheDocument();
+    expect(await services.repositories.items.get(created.id)).toEqual(created);
+  });
+
+  it('clearing the target tempo removes it', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Target tempo (bpm)'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('no goal')).toBeInTheDocument();
+    expect((await services.repositories.items.get(created.id))?.targetTempo).toBeUndefined();
+  });
+
+  it('edits use the same validation as adding', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Name'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Give it a name.')).toBeInTheDocument();
+    expect(await services.repositories.items.get(created.id)).toEqual(created);
+  });
+});
+
+describe('Library: remove an item', () => {
+  async function openItem() {
+    const user = userEvent.setup();
+    const services = testServices();
+    const item = await services.repositories.items.create({
+      name: 'A Dorian',
+      type: 'scale',
+      status: 'known',
+      keys: [],
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+    await user.click(await screen.findByRole('button', { name: 'A Dorian' }));
+    return { user, services, item };
+  }
+
+  it('removing asks for confirmation', async () => {
+    const { user, services, item } = await openItem();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      'Remove A Dorian from your library? Past sessions keep their history.',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await services.repositories.items.get(item.id)).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('Removed A Dorian.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'A Dorian' })).not.toBeInTheDocument();
+    const stored = await services.repositories.items.get(item.id, { includeDeleted: true });
+    expect(stored?.deletedAt).toBeDefined();
+  });
+
+  it('undo restores a removed item', async () => {
+    const { user, services, item } = await openItem();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await screen.findByRole('button', { name: 'A Dorian' })).toBeInTheDocument();
+    expect(screen.queryByText('Removed A Dorian.')).not.toBeInTheDocument();
+    expect((await services.repositories.items.get(item.id))?.deletedAt).toBeUndefined();
+  });
+
+  it('the undo note goes after 10 seconds', async () => {
+    const { user } = await openItem();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+      await screen.findByText('Removed A Dorian.');
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(screen.queryByText('Removed A Dorian.')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Library: switch between Known and Learning', () => {
+  it('tapping the chip switches Learning to Known', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    const item = await services.repositories.items.create({
+      name: 'Minor blues lick',
+      type: 'lick',
+      status: 'learning',
+      keys: [],
+      tempo: 90,
+      targetTempo: 100,
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    await user.click(within(list).getByRole('button', { name: 'Learning' }));
+
+    expect(await within(list).findByRole('button', { name: 'Known' })).toHaveClass('chip--known');
+    const saved = await services.repositories.items.get(item.id);
+    expect(saved?.status).toBe('known');
+    expect(saved?.statusChangedAt).toBe('2026-11-30T09:00:00.000Z');
+  });
+
+  it('asks for a goal when an item becomes Learning without one', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    await services.repositories.items.create({
+      name: 'Spider exercise',
+      type: 'exercise',
+      status: 'known',
+      keys: [],
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    await user.click(within(list).getByRole('button', { name: 'Known' }));
+    await user.click(await screen.findByRole('button', { name: 'Set a goal tempo?' }));
+
+    expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '◐ Learning' })).toBeChecked();
+  });
+});
+
+describe('Library: browse', () => {
+  const day = 86_400_000;
+  async function seeded() {
+    const services = testServices();
+    const items = services.repositories.items;
+    const ago = (d: number) => new Date(TEST_NOW.getTime() - d * day).toISOString();
+    await items.create({ name: 'A Dorian', type: 'scale', status: 'learning', keys: [], tags: ['alt picking'], lastPlayedAt: ago(14) });
+    await items.create({ name: 'Spider exercise', type: 'exercise', status: 'known', keys: [], tags: [], lastPlayedAt: ago(3) });
+    await items.create({ name: 'Blues lick', type: 'lick', status: 'learning', keys: [], tags: ['bends'], lastPlayedAt: ago(1) });
+    renderWithServices(<Library />, services);
+    return services;
+  }
+
+  const rowNames = () =>
+    within(screen.getByRole('list', { name: 'Library items' }))
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('.library__name')?.textContent);
+
+  it('stale items show days in the alert colour', async () => {
+    await seeded();
+    expect(await screen.findByText('14 days')).toHaveClass('alert');
+    expect(screen.getByText('3 days')).not.toHaveClass('alert');
+    expect(screen.getByText('1 day')).not.toHaveClass('alert');
+    expect(rowNames()).toEqual(['A Dorian', 'Spider exercise', 'Blues lick']);
+  });
+
+  it('filtering by Learning hides Known items', async () => {
+    const user = userEvent.setup();
+    await seeded();
+    await user.click(await screen.findByRole('button', { name: 'Learning', pressed: false }));
+    expect(rowNames()).toEqual(['A Dorian', 'Blues lick']);
+    await user.click(screen.getByRole('button', { name: 'Stale' }));
+    expect(rowNames()).toEqual(['A Dorian']);
+  });
+
+  it('search filters by name and tag, and sort by name', async () => {
+    const user = userEvent.setup();
+    await seeded();
+    await user.type(await screen.findByLabelText('Search'), 'bend');
+    expect(rowNames()).toEqual(['Blues lick']);
+    await user.clear(screen.getByLabelText('Search'));
+    await user.selectOptions(screen.getByLabelText('Sort'), 'name');
+    expect(rowNames()).toEqual(['A Dorian', 'Blues lick', 'Spider exercise']);
+  });
+
+  it('empty library shows the add prompt', async () => {
+    const user = userEvent.setup();
+    renderWithServices(<Library />);
+    expect(
+      await screen.findByText("Nothing here yet. Add the first thing you're working on."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(screen.getByRole('heading', { name: 'Add item' })).toBeInTheDocument();
   });
 });

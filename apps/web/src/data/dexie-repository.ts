@@ -11,6 +11,8 @@ import {
   type RecordDeps,
   type RecordMeta,
   type Repositories,
+  type ScoreFile,
+  type ScoreFileRepository,
   type Session,
   type SessionEntry,
   type SessionRepository,
@@ -28,7 +30,11 @@ async function mustGet<T extends RecordMeta, I>(table: Table<T, UUID, I>, kind: 
   return r;
 }
 
-async function mustGetLive<T extends RecordMeta, I>(table: Table<T, UUID, I>, kind: string, id: UUID) {
+async function mustGetLive<T extends RecordMeta, I>(
+  table: Table<T, UUID, I>,
+  kind: string,
+  id: UUID,
+) {
   const r: T = await mustGet(table, kind, id);
   if (r.deletedAt !== undefined) throw new RecordNotFoundError(kind, id);
   return r;
@@ -114,5 +120,23 @@ export function createDexieRepositories(db: PracticeBrainDb, deps: RecordDeps): 
       }),
   };
 
-  return { items, sessions };
+  const scoreFiles: ScoreFileRepository = {
+    async get(id, o) {
+      const r = await db.scoreFiles.get(id);
+      return r !== undefined && visible(r, o) ? r : undefined;
+    },
+    async create(input) {
+      const r = stampNew(input, deps);
+      await db.scoreFiles.add(r);
+      return r;
+    },
+    delete: (id) =>
+      db.transaction('rw', db.scoreFiles, async () => {
+        const r: ScoreFile = await mustGet(db.scoreFiles, 'ScoreFile', id);
+        if (r.deletedAt !== undefined) return;
+        await db.scoreFiles.put({ ...stampDelete(r, deps), data: new Uint8Array() });
+      }),
+  };
+
+  return { items, sessions, scoreFiles };
 }

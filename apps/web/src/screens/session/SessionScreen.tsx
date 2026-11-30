@@ -1,0 +1,557 @@
+import {
+  MODE_LABELS,
+  NOTE_MAX_LENGTH,
+  actualSeconds,
+  atGoal,
+  firstUnloggedIndex,
+  tempoHistory,
+  initialSessionState,
+  nailedSuggestion,
+  nudgeTempo,
+  outcomePatch,
+  sessionReducer,
+  type Item,
+  type Outcome,
+  type Session,
+  type SessionEntry,
+  type SessionEntryPatch,
+} from '@practice-brain/core';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useServices } from '../../app/AppContext';
+import { useWakeLock } from '../../app/wakeLock';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Sparkline } from '../../components/Sparkline';
+import { ItemScore } from '../../notation/ItemScore';
+import { StatusChip } from '../../components/StatusChip';
+import { playClick, readSoundOn } from '../../app/sound';
+import { Timer } from './Timer';
+import { WrapUp } from './WrapUp';
+
+export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] = [
+  { outcome: 'nailed', label: 'Nailed it', shortcut: '1' },
+  { outcome: 'done', label: 'Done', shortcut: '2' },
+  { outcome: 'struggled', label: 'Struggled', shortcut: '3' },
+  { outcome: 'skipped', label: 'Skip', shortcut: '4' },
+];
+
+/** How long the Logging state stays before moving on by itself. */
+export const LOGGING_MS = 4000;
+
+interface Loaded {
+  session: Session;
+  entries: SessionEntry[];
+  items: Map<string, Item>;
+  /** Every entry as the session opened, for the tempo sparkline (fixed while playing). */
+  history: SessionEntry[];
+}
+
+export function SessionScreen({
+  sessionId,
+  onExit,
+  wrapUp = false,
+}: {
+  sessionId: string;
+  onExit: () => void;
+  /** Open straight at the wrap-up, for a session ended from Home. */
+  wrapUp?: boolean;
+}) {
+  const { repositories } = useServices();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const session = await repositories.sessions.get(sessionId);
+      const entries = await repositories.sessions.listEntries(sessionId);
+      const items = await repositories.items.list({ includeDeleted: true });
+      const history = await repositories.sessions.listAllEntries();
+      if (live && session !== undefined) {
+        setLoaded({ session, entries, items: new Map(items.map((i) => [i.id, i])), history });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [repositories, sessionId]);
+
+  if (loaded === null) return null;
+  return <RunningSession {...loaded} onExit={onExit} wrapUp={wrapUp} />;
+}
+
+function RunningSession({
+  session,
+  entries,
+  items: loadedItems,
+  history,
+  onExit,
+  wrapUp,
+}: Loaded & { onExit: () => void; wrapUp: boolean }) {
+  const { now, repositories } = useServices();
+  const [items, setItems] = useState(loadedItems);
+  /** The pencil suggestion after Nailed it, shown until the next item. */
+  const [suggestion, setSuggestion] = useState<string>();
+  /** Nudged tempos, by entry index. */
+  const [tempos, setTempos] = useState<ReadonlyMap<number, number>>(new Map());
+  /** Bumped by a nudge or note while Logging, to restart the 4-second hold. */
+  const [holdKey, setHoldKey] = useState(0);
+  /** Pencil notes written this session, by entry index. */
+  const [notes, setNotes] = useState<ReadonlyMap<number, string>>(new Map());
+  /** The open note field's text; undefined when the field is closed. */
+  const [noteDraft, setNoteDraftState] = useState<string>();
+  /** The same draft, read by Enter / blur so a cancelled field never saves. */
+  const noteRef = useRef<string | undefined>(undefined);
+  const setNoteDraft = (text: string | undefined) => {
+    noteRef.current = text;
+    setNoteDraftState(text);
+  };
+  const noteOpen = noteDraft !== undefined;
+  /** Saves still in flight, so the wrap-up counts the last entry. */
+  const pending = useRef(new Set<Promise<unknown>>());
+  const saved = useCallback(async () => {
+    await Promise.all(pending.current);
+  }, []);
+  const track = (p: Promise<unknown>) => {
+    pending.current.add(p);
+    void p.finally(() => pending.current.delete(p));
+  };
+  /** The "End session" confirmation is open. */
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  /** The item's score is open on the sheet. */
+  const [scoreOpen, setScoreOpen] = useState(false);
+  /** When the current entry was logged, so later saves keep that time. */
+  const loggedAt = useRef(0);
+
+  // A resumed session picks up in Ready at its first unlogged entry.
+  const [state, dispatch] = useReducer(sessionReducer, entries, (es) =>
+    initialSessionState(
+      es.map((e) => e.plannedSeconds),
+      wrapUp ? es.length : firstUnloggedIndex(es),
+    ),
+  );
+  const [clock, setClock] = useState(() => now().getTime());
+
+  // Keep the screen on while the session runs; let it sleep when paused or done.
+  useWakeLock(state.phase !== 'paused' && state.phase !== 'wrap-up');
+
+  // While the timer runs, redraw once a second and let the reducer spot time-up.
+  const running = state.timer.runningSince !== undefined;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      const at = now().getTime();
+      setClock(at);
+      dispatch({ type: 'tick', at });
+    }, 250);
+    return () => clearInterval(id);
+  }, [running, now]);
+
+  // One optional click at time up, only when sound is turned on.
+  useEffect(() => {
+    if (state.phase === 'time-up' && readSoundOn()) playClick();
+  }, [state.phase]);
+
+  // Logging moves on by itself after 4 seconds; a nudge or note restarts it,
+  // and it waits while the note field is open.
+  useEffect(() => {
+    if (state.phase !== 'logging' || noteOpen) return;
+    const id = setTimeout(() => dispatch({ type: 'advance' }), LOGGING_MS);
+    return () => clearTimeout(id);
+  }, [state.phase, state.index, holdKey, noteOpen]);
+
+  const at = () => now().getTime();
+  const entry = entries[state.index];
+  const item = entry === undefined ? undefined : items.get(entry.itemId);
+  /** The item as it was when the session loaded, for tempoStart. */
+  const original = entry === undefined ? undefined : loadedItems.get(entry.itemId);
+  const tempo = tempos.has(state.index) ? tempos.get(state.index) : original?.tempo;
+  const canNudge =
+    state.phase === 'ready' ||
+    state.phase === 'playing' ||
+    state.phase === 'time-up' ||
+    state.phase === 'logging';
+
+  /** Saves the entry and applies the logging rules to its item, straight away. */
+  function save(patch: SessionEntryPatch, atMs: number) {
+    track(saveNow(patch, atMs));
+  }
+
+  async function saveNow(patch: SessionEntryPatch, atMs: number) {
+    if (entry === undefined || item === undefined) return;
+    const saved = await repositories.sessions.updateEntry(entry.id, patch);
+    const next = await repositories.items.update(
+      item.id,
+      outcomePatch(original ?? item, saved, new Date(atMs)),
+    );
+    setItems((m) => new Map(m).set(next.id, next));
+  }
+
+  function log(outcome: Outcome) {
+    if (entry === undefined || item === undefined) return;
+    const atMs = at();
+    loggedAt.current = atMs;
+    dispatch({ type: 'log', outcome, at: atMs });
+    setSuggestion(outcome === 'nailed' ? nailedSuggestion(tempo) : undefined);
+    save(
+      {
+        outcome,
+        actualSeconds: actualSeconds(state.timer, atMs),
+        key: item.currentKey,
+        tempoStart: original?.tempo,
+        tempoEnd: tempo,
+      },
+      atMs,
+    );
+  }
+
+  function nudge(direction: 1 | -1) {
+    if (!canNudge) return;
+    const next = nudgeTempo(tempo, direction);
+    setTempos((m) => new Map(m).set(state.index, next));
+    if (state.phase === 'logging') {
+      setHoldKey((k) => k + 1);
+      if (state.outcome === 'nailed') setSuggestion(nailedSuggestion(next));
+      save({ tempoEnd: next }, loggedAt.current);
+    }
+  }
+  const canNote = entry !== undefined && state.phase !== 'wrap-up';
+  /** The item's score (typed alphaTex or an attached file), if it has one. */
+  const score = item?.score;
+  const scoreToggle = (
+    <button
+      type="button"
+      className="key key--quiet session__score-toggle"
+      aria-pressed={scoreOpen}
+      onClick={() => setScoreOpen((o) => !o)}
+    >
+      Score
+    </button>
+  );
+
+  function openNote() {
+    if (!canNote) return;
+    setNoteDraft(notes.get(state.index) ?? '');
+  }
+
+  function closeNote() {
+    setNoteDraft(undefined);
+    if (state.phase === 'logging') setHoldKey((k) => k + 1);
+  }
+
+  /** Saves the note on the entry and makes it the item's last note. */
+  function saveNote() {
+    if (noteRef.current === undefined) return;
+    const text = noteRef.current.trim().slice(0, NOTE_MAX_LENGTH);
+    closeNote();
+    if (text === '' || entry === undefined || item === undefined) return;
+    setNotes((m) => new Map(m).set(state.index, text));
+    track(
+      (async () => {
+        await repositories.sessions.updateEntry(entry.id, { note: text });
+        const next = await repositories.items.update(item.id, { lastNote: text });
+        setItems((m) => new Map(m).set(next.id, next));
+      })(),
+    );
+  }
+
+  async function finish() {
+    await saved();
+    if (session.status === 'in-progress') {
+      await repositories.sessions.update(session.id, {
+        status: 'completed',
+        endedAt: now().toISOString(),
+      });
+    }
+    onExit();
+  }
+
+  function startItem() {
+    dispatch({ type: 'start', at: at() });
+  }
+
+  function nextItemNow() {
+    setSuggestion(undefined);
+    setNoteDraft(undefined);
+    setScoreOpen(false);
+    dispatch({ type: 'next' });
+  }
+
+  function togglePause() {
+    if (state.phase === 'paused') dispatch({ type: 'resume', at: at() });
+    else dispatch({ type: 'pause', at: at() });
+  }
+
+  /** Keyboard and page-turner pedal (design bible, controls table). */
+  function onKey(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || confirmEnd) return;
+    const target = e.target;
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable="true"]')
+    )
+      return;
+    const p = state.phase;
+    const loggable = p === 'playing' || p === 'time-up';
+    const logKey = LOG_KEYS.find((k) => k.shortcut === e.key);
+    let handled = true;
+    if (logKey !== undefined) {
+      if (loggable) log(logKey.outcome);
+    } else if (e.key === ' ') {
+      if (p === 'ready') startItem();
+      else if (p === 'up-next') nextItemNow();
+      else togglePause();
+    } else if (e.key === 'ArrowLeft') {
+      nudge(-1);
+    } else if (e.key === 'ArrowRight') {
+      nudge(1);
+    } else if (e.key === 'PageDown') {
+      // Pedal right: Done, then on to the next item.
+      if (loggable) {
+        log('done');
+        dispatch({ type: 'advance' });
+      } else if (p === 'logging') dispatch({ type: 'advance' });
+      else if (p === 'up-next') nextItemNow();
+      else if (p === 'ready') startItem();
+    } else if (e.key === 'PageUp') {
+      // Pedal left: pause (and resume).
+      togglePause();
+    } else if (e.key === 'n' || e.key === 'N') {
+      openNote();
+    } else {
+      handled = false;
+    }
+    if (handled) e.preventDefault();
+  }
+
+  // Keep the window listener pointed at this render's handler. Layout effects
+  // run as the screen commits, so a key pressed the moment it appears (or right
+  // after a state change) is never missed or sent to a stale handler.
+  const keyHandler = useRef(onKey);
+  useLayoutEffect(() => {
+    keyHandler.current = onKey;
+  });
+  useLayoutEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
+  const nextEntry = entries[state.index + 1];
+  const nextItem = nextEntry === undefined ? undefined : items.get(nextEntry.itemId);
+  const readAt = running ? clock : at();
+  const phase = state.phase === 'paused' ? (state.pausedFrom ?? 'ready') : state.phase;
+  const showLogKeys = phase === 'playing' || phase === 'time-up' || phase === 'logging';
+
+  return (
+    <div className={`session session--${state.phase}`} data-phase={state.phase}>
+      <header className="session__top">
+        <span className="session__mode">
+          {MODE_LABELS[session.mode]} · {session.lengthMinutes} min
+        </span>
+        <span className="session__progress">
+          <span>
+            Item {Math.min(state.index + 1, state.count)} of {state.count}
+          </span>
+          <span className="ticks" aria-hidden="true">
+            {entries.map((e, i) => (
+              <span
+                key={e.id}
+                className={`tick${i < state.index ? ' tick--done' : ''}${i === state.index ? ' tick--now' : ''}`}
+              />
+            ))}
+          </span>
+        </span>
+        <span className="session__controls">
+          {state.phase !== 'wrap-up' && (
+            <button type="button" className="key key--quiet" onClick={() => setConfirmEnd(true)}>
+              End session
+            </button>
+          )}
+          {state.phase === 'paused' ? (
+            <button
+              type="button"
+              className="key"
+              onClick={() => dispatch({ type: 'resume', at: at() })}
+            >
+              Resume
+            </button>
+          ) : (
+            state.phase !== 'wrap-up' && (
+              <button
+                type="button"
+                className="key"
+                onClick={() => dispatch({ type: 'pause', at: at() })}
+                disabled={
+                  state.phase !== 'ready' && state.phase !== 'playing' && state.phase !== 'time-up'
+                }
+              >
+                Pause
+              </button>
+            )
+          )}
+        </span>
+      </header>
+      {confirmEnd && (
+        <ConfirmDialog
+          message="End the session here? Items you haven't played stay unplayed."
+          confirmLabel="End session"
+          onCancel={() => setConfirmEnd(false)}
+          onConfirm={() => {
+            setConfirmEnd(false);
+            setNoteDraft(undefined);
+            dispatch({ type: 'end', at: at() });
+          }}
+        />
+      )}
+
+      {state.phase === 'wrap-up' ? (
+        <section className="session__main">
+          <div className="sheet session__sheet session__sheet--wrapup">
+            <WrapUp session={session} saved={saved} />
+          </div>
+        </section>
+      ) : (
+        <section className="session__main">
+          <article className="sheet session__sheet" aria-label="Item">
+            {item !== undefined && <StatusChip status={item.status} />}
+            <h1 className="session__name">{item?.name}</h1>
+            {item?.currentKey !== undefined && (
+              <p className="session__key">Key {item.currentKey}</p>
+            )}
+            {item !== undefined && item.tags.length > 0 && (
+              <p className="session__tags">{item.tags.join(' · ')}</p>
+            )}
+            {noteOpen ? (
+              <input
+                className="pencil-note pencil-note__field"
+                aria-label="Pencil note"
+                value={noteDraft}
+                maxLength={NOTE_MAX_LENGTH}
+                autoFocus
+                onChange={(e) => setNoteDraft(e.target.value.slice(0, NOTE_MAX_LENGTH))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveNote();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeNote();
+                  }
+                }}
+                onBlur={saveNote}
+              />
+            ) : notes.has(state.index) ? (
+              <p className="pencil-note">{notes.get(state.index)}</p>
+            ) : suggestion !== undefined ? (
+              <p className="pencil-note">{suggestion}</p>
+            ) : (
+              item?.lastNote !== undefined && <p className="pencil-note">{item.lastNote}</p>
+            )}
+            {canNote && !noteOpen && (
+              <button type="button" className="link session__add-note" onClick={openNote}>
+                {notes.has(state.index) ? 'Edit note' : '+ note'}
+              </button>
+            )}
+            {score !== undefined && !scoreOpen && scoreToggle}
+            {score !== undefined && scoreOpen && (
+              <div className="session__score">
+                <ItemScore
+                  key={state.index}
+                  score={score}
+                  label={`Score for ${item?.name ?? 'this item'}`}
+                  // Plays only when asked, at the current (nudged) tempo; logging stops it.
+                  playback={{ tempo, allowed: state.phase !== 'logging' }}
+                  // The toggle stays where it was, on one row with Play.
+                  controls={scoreToggle}
+                />
+              </div>
+            )}
+            {phase === 'up-next' && nextItem !== undefined && (
+              <p className="session__upnext">
+                <span className="label">Up next</span> {nextItem.name}
+              </p>
+            )}
+          </article>
+
+          <div className="session__readouts">
+            <div className="readout">
+              <span className="label">Time</span>
+              <Timer timer={state.timer} at={readAt} paused={state.phase === 'paused'} />
+            </div>
+            <div className="readout">
+              <span className="label">Tempo</span>
+              <span className="tempo">
+                <button
+                  type="button"
+                  className="key nudge"
+                  onClick={() => nudge(-1)}
+                  disabled={!canNudge}
+                  aria-label="Tempo down 4"
+                >
+                  −
+                </button>
+                <span className="tempo__now">{tempo ?? '—'}</span>
+                <button
+                  type="button"
+                  className="key nudge"
+                  onClick={() => nudge(1)}
+                  disabled={!canNudge}
+                  aria-label="Tempo up 4"
+                >
+                  +
+                </button>
+                <span className="tempo__goal">
+                  {item?.targetTempo === undefined ? 'bpm' : `/ ${item.targetTempo} goal`}
+                </span>
+                {atGoal(tempo, item?.targetTempo) && (
+                  <span className="tempo__tick">
+                    <span aria-hidden="true">✓</span>
+                    <span className="visually-hidden">at goal</span>
+                  </span>
+                )}
+              </span>
+              {item !== undefined && (
+                <Sparkline points={tempoHistory(history, item.id)} today={new Date(readAt)} />
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <footer className="session__actions" aria-label="Actions">
+        {state.phase === 'wrap-up' && (
+          <button type="button" className="key key--primary action" onClick={() => void finish()}>
+            Save and finish
+          </button>
+        )}
+        {phase === 'ready' && (
+          <button
+            type="button"
+            className="key key--primary action"
+            onClick={startItem}
+            disabled={state.phase === 'paused'}
+          >
+            Start item
+          </button>
+        )}
+        {phase === 'up-next' && (
+          <button type="button" className="key key--primary action" onClick={nextItemNow}>
+            Next item
+          </button>
+        )}
+        {showLogKeys &&
+          LOG_KEYS.map((k) => (
+            <button
+              key={k.outcome}
+              type="button"
+              className={`key action action--log${k.outcome === 'done' && phase === 'playing' ? ' key--primary' : ''}${state.outcome === k.outcome ? ' action--down' : ''}`}
+              aria-pressed={phase === 'logging' ? state.outcome === k.outcome : undefined}
+              disabled={state.phase === 'paused' || phase === 'logging'}
+              onClick={() => log(k.outcome)}
+            >
+              {k.label}
+            </button>
+          ))}
+      </footer>
+    </div>
+  );
+}

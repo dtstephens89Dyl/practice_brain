@@ -1,0 +1,326 @@
+/*
+ * Session screen: four fixed zones that fill the window with no scrolling
+ * (design bible, "Spacing and layout"). Readable from 1.5 m.
+ */
+.session {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 64px minmax(0, 1fr) 120px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.session__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--rule);
+  font: 500 22px/1 var(--font-numbers);
+}
+
+.session__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ticks {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tick {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink-soft);
+  border-radius: 2px;
+}
+
+.tick--done {
+  background: var(--ink-soft);
+}
+
+.tick--now {
+  border-color: var(--ink);
+}
+
+.session__main {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: var(--space-6);
+  min-height: 0;
+  padding: var(--space-6);
+}
+
+.session__sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+}
+
+.session__sheet .chip {
+  font-size: 22px;
+  line-height: 36px;
+}
+
+.session__name {
+  font: 600 64px/1.05 var(--font-names);
+}
+
+.session__key {
+  margin: 0;
+  font: 500 28px/1.2 var(--font-numbers);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 6px;
+}
+
+.session__tags {
+  margin: 0;
+  font: 500 22px/1.2 var(--font-numbers);
+  color: var(--ink-soft);
+}
+
+.pencil-note {
+  margin: 0;
+  font: 600 36px/1.1 var(--font-notes);
+  color: var(--pencil);
+  transform: rotate(-1deg);
+}
+
+.session__upnext {
+  margin: auto 0 0;
+  font: 600 28px/1.2 var(--font-names);
+}
+
+.session__upnext .label {
+  display: block;
+  font-size: 16px;
+}
+
+.session__readouts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.readout {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.readout .label {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.timer {
+  font: 500 128px/1 var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer--time-up {
+  color: var(--learning);
+  animation: time-up-pulse 600ms ease-out 1;
+}
+
+.timer--overtime {
+  color: var(--ink-soft);
+}
+
+@keyframes time-up-pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* Log keys rise to full contrast at time up. */
+.session--time-up .action--log {
+  opacity: 1;
+}
+
+.paused-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -30%) rotate(-4deg);
+  font: 600 64px/1 var(--font-notes);
+  color: var(--pencil);
+}
+
+.session--paused .session__sheet,
+.session--paused .session__readouts > :not(:first-child),
+.session--paused .timer,
+.session--paused .session__actions {
+  opacity: 0.4;
+}
+
+.tempo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  line-height: 1;
+  gap: var(--space-3);
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+}
+
+.tempo__now {
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.nudge {
+  align-self: center;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  font: 500 32px/1 var(--font-numbers);
+}
+
+.tempo__tick {
+  font-size: 32px;
+  color: var(--known);
+}
+
+.tempo__goal {
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+
+.session__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--rule);
+}
+
+.action {
+  flex: 0 1 240px;
+  min-width: 160px;
+  min-height: 96px;
+  font-size: 24px;
+}
+
+.action--down {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+.session--playing .action--log:not(.key--primary) {
+  opacity: 0.75;
+}
+
+@media (max-width: 1099px) {
+  .session__main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .session__readouts {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: end;
+  }
+
+  .timer {
+    font-size: 96px;
+  }
+
+  .session__name {
+    font-size: 48px;
+  }
+}
+
+.pencil-note__field {
+  width: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid var(--pencil);
+  background: transparent;
+}
+
+.session__add-note {
+  font: 500 22px/1.2 var(--font-interface);
+}
+
+.session__controls {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Wrap-up: the sheet becomes a summary, across the whole main zone. */
+.session--wrap-up .session__main {
+  grid-template-columns: 1fr;
+}
+
+.wrapup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 0;
+}
+
+.wrapup__title {
+  font: 600 40px/1.1 var(--font-names);
+}
+
+.wrapup__tile {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.wrapup__minutes {
+  font: 500 56px/1 var(--font-numbers);
+}
+
+.wrapup__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrapup__gain {
+  font: 500 24px/1.2 var(--font-numbers);
+}
+
+.wrapup__ready {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font: 600 24px/1.2 var(--font-names);
+}
+
+.wrapup__stale {
+  margin: var(--space-2) 0 0;
+  font: 400 22px/1.3 var(--font-interface);
+}
+
+.session__score {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The tempo readout already shows the playback tempo at stand size. */
+.session__score .score__tempo {
+  display: none;
+}

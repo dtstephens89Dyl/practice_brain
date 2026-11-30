@@ -15,8 +15,19 @@ export function testRepositories(): Repositories {
   });
 }
 
+/** Seeds 1, 2, 3, … so reshuffles are predictable. */
+export function seedSequence(start = 1): () => number {
+  let seed = start;
+  return () => seed++;
+}
+
 export function testServices(overrides: Partial<AppServices> = {}): AppServices {
-  return { repositories: testRepositories(), now: () => TEST_NOW, ...overrides };
+  return {
+    repositories: testRepositories(),
+    now: () => TEST_NOW,
+    newSeed: seedSequence(),
+    ...overrides,
+  };
 }
 
 /** Renders `ui` inside the app's providers with in-memory services. */

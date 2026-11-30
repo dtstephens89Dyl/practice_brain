@@ -52,6 +52,45 @@ export const contract: Record<string, (make: MakeRepositories) => Promise<void>>
     expect(await items.get(r.id)).toEqual(u);
   },
 
+  async 'score ref round-trips through the repository'(make) {
+    const { items } = await make();
+    const source = '\\title "Test lick" 5.3 7.3 8.3 | 5.2 7.2 8.2';
+    const r = await items.create(item({ score: { kind: 'alphatex', source } }));
+    expect((await items.get(r.id))?.score).toEqual({ kind: 'alphatex', source });
+    const file = {
+      kind: 'file',
+      fileId: crypto.randomUUID(),
+      fileName: 'lick.gp',
+      format: 'gp',
+    } as const;
+    await items.update(r.id, { score: file });
+    expect((await items.get(r.id))?.score).toEqual(file);
+    await items.update(r.id, { score: undefined });
+    expect((await items.get(r.id))?.score).toBeUndefined();
+  },
+
+  async 'score files keep their bytes and drop them on delete'(make) {
+    const { scoreFiles } = await make();
+    const bytes = new Uint8Array([1, 2, 3, 250]);
+    const f = await scoreFiles.create({
+      itemId: crypto.randomUUID(),
+      fileName: 'test.gp',
+      format: 'gp',
+      data: bytes,
+    });
+    const read = await scoreFiles.get(f.id);
+    expect(read?.fileName).toBe('test.gp');
+    expect(Array.from(read?.data ?? [])).toEqual([1, 2, 3, 250]);
+    await scoreFiles.delete(f.id);
+    expect(await scoreFiles.get(f.id)).toBeUndefined();
+    const gone = await scoreFiles.get(f.id, { includeDeleted: true });
+    expect(gone?.deletedAt).toBeDefined();
+    expect(gone?.data.length).toBe(0);
+    await expect(scoreFiles.delete(crypto.randomUUID())).rejects.toBeInstanceOf(
+      RecordNotFoundError,
+    );
+  },
+
   async 'delete is soft and hides the record from list'(make) {
     const { items } = await make();
     const keep = await items.create(item({ name: 'Keep' }));
