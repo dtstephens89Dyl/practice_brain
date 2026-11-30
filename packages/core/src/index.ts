@@ -12,3 +12,5 @@ export * from './model';
 export * from './records';
 export * from './repository';
 export { createMemoryRepositories } from './memory-repository';
+export * from './random';
+export * from './generator';
