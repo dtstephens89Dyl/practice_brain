@@ -25,6 +25,7 @@ export * from './progress';
 export * from './practiceTime';
 export * from './progressTable';
 export * from './typeBreakdown';
+export * from './spots';
 export * from './wrapup';
 export * from './scoreFiles';
 export * from './scales';

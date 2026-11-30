@@ -344,6 +344,12 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* NOT-6: a problem spot, indented under its parent with a pencil tick. */
+.library__row--spot .library__title {
+  padding-left: var(--space-6);
+  border-left: 2px solid var(--pencil);
+}
+
 .library__name {
   justify-self: start;
   min-height: 44px;
@@ -890,4 +896,30 @@
   margin: 0;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
+}
+
+/* NOT-6: Make a spot on the Score tab. */
+.editor__spot {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editor__spot legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.editor__spot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.editor__spot-row .field input {
+  width: 7rem;
 }

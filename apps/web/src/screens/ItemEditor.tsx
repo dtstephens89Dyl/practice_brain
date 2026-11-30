@@ -6,6 +6,7 @@ import {
   SCALES,
   SCALE_KEYS,
   SCORE_FILE_ACCEPT,
+  SPOT_MESSAGES,
   cleanTags,
   formatKey,
   genreChoices,
@@ -20,6 +21,7 @@ import {
   sortKeys,
   tagChoices,
   validateItem,
+  validBars,
   type Item,
   type ItemErrors,
   type ItemStatus,
@@ -30,6 +32,7 @@ import {
   type ScaleId,
   type ScoreFormat,
   type ScoreRef,
+  type SpotBars,
   validateScoreFile,
 } from '@practice-brain/core';
 import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -51,7 +54,6 @@ type FileRef = Extract<ScoreRef, { kind: 'file' }>;
 
 /** The file on the Score tab: one already stored, or one just chosen. */
 type AttachedFile = { kind: 'stored'; ref: FileRef } | { kind: 'upload'; upload: ScoreUpload };
-
 
 /** Form values as typed. Numbers stay strings until save. */
 interface FormValues {
@@ -235,6 +237,11 @@ interface ItemEditorProps {
   onRemove?: () => void;
   /** The library, for tags (and later genres) already in use. */
   library?: readonly Item[];
+  /**
+   * NOT-6: offered on the Score tab of a saved item with an alphaTex or file
+   * score; creates a problem spot from the chosen bars.
+   */
+  onMakeSpot?: (bars: SpotBars) => Promise<void> | void;
 }
 
 /** Add or edit an item. Validation follows LIB-1; errors keep the form open. */
@@ -245,6 +252,7 @@ export function ItemEditor({
   onCancel,
   onRemove,
   library = [],
+  onMakeSpot,
 }: ItemEditorProps) {
   const [values, setValues] = useState<FormValues>(() => toFormValues(initial));
   const [errors, setErrors] = useState<ItemErrors>({});
@@ -257,6 +265,31 @@ export function ItemEditor({
   const id = useId();
 
   const onTracks = useCallback((names: string[]) => setTracks(names), []);
+
+  // NOT-6: a spot is made from the saved score, by bar numbers or by dragging.
+  const savedScore = initial?.score;
+  const canSpot =
+    onMakeSpot !== undefined &&
+    initial?.parentId === undefined &&
+    (savedScore?.kind === 'alphatex' || savedScore?.kind === 'file');
+  const [spot, setSpot] = useState<{ start: string; end: string; error?: string }>();
+  const [barCount, setBarCount] = useState<number>();
+  const pickBars = useCallback(
+    (bars: SpotBars) =>
+      setSpot((s) => (s === undefined ? s : { start: String(bars.start), end: String(bars.end) })),
+    [],
+  );
+  const spotProps = canSpot ? { onBars: pickBars, onBarCount: setBarCount } : {};
+
+  async function saveSpot() {
+    if (spot === undefined || onMakeSpot === undefined) return;
+    const bars = { start: Number(spot.start), end: Number(spot.end) };
+    if (spot.start === '' || spot.end === '' || !validBars(bars, barCount)) {
+      setSpot({ ...spot, error: SPOT_MESSAGES.bars });
+      return;
+    }
+    await onMakeSpot(bars);
+  }
 
   async function chooseFile(e: ChangeEvent<HTMLInputElement>) {
     const chosen = e.target.files?.[0];
@@ -466,7 +499,9 @@ export function ItemEditor({
               <fieldset
                 className="field"
                 aria-invalid={errors.tonality !== undefined}
-                aria-describedby={errors.tonality !== undefined ? `${id}-tonality-error` : undefined}
+                aria-describedby={
+                  errors.tonality !== undefined ? `${id}-tonality-error` : undefined
+                }
               >
                 <legend>Major or minor</legend>
                 <div className="segmented">
@@ -594,6 +629,64 @@ export function ItemEditor({
             </ChipPicker>
           </>
         )}
+        {tab === 'score' && canSpot && spot === undefined && (
+          <div className="editor__spot">
+            <button
+              type="button"
+              className="key key--quiet"
+              onClick={() => setSpot({ start: '', end: '' })}
+            >
+              Make a spot
+            </button>
+            <p className="editor__hint">Turn the bars that keep going wrong into their own item.</p>
+          </div>
+        )}
+        {tab === 'score' && canSpot && spot !== undefined && (
+          <fieldset className="editor__spot">
+            <legend>Make a spot</legend>
+            <div className="editor__spot-row">
+              <div className="field">
+                <label htmlFor={`${id}-spot-start`}>Start bar</label>
+                <input
+                  id={`${id}-spot-start`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={barCount}
+                  value={spot.start}
+                  onChange={(e) => setSpot({ ...spot, start: e.target.value, error: undefined })}
+                  aria-invalid={spot.error !== undefined}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${id}-spot-end`}>End bar</label>
+                <input
+                  id={`${id}-spot-end`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={barCount}
+                  value={spot.end}
+                  onChange={(e) => setSpot({ ...spot, end: e.target.value, error: undefined })}
+                  aria-invalid={spot.error !== undefined}
+                />
+              </div>
+              <button type="button" className="key" onClick={() => void saveSpot()}>
+                Save spot
+              </button>
+              <button type="button" className="key key--quiet" onClick={() => setSpot(undefined)}>
+                Cancel
+              </button>
+            </div>
+            {spot.error !== undefined ? (
+              <p className="field__error" role="alert">
+                {spot.error}
+              </p>
+            ) : (
+              <p className="editor__hint">Or drag across the bars on the score.</p>
+            )}
+          </fieldset>
+        )}
         {tab === 'score' && (file !== undefined || toScore(values) !== undefined) && (
           <div className="editor__check">
             <label>
@@ -637,6 +730,7 @@ export function ItemEditor({
                 label="Score preview"
                 playback={previewPlayback}
                 onTracks={onTracks}
+                {...spotProps}
               />
             ) : (
               <LazyScoreView
@@ -758,6 +852,7 @@ export function ItemEditor({
                 source={{ kind: 'tex', tex: values.scoreTex }}
                 label="Score preview"
                 playback={previewPlayback}
+                {...spotProps}
               />
             )}
           </>

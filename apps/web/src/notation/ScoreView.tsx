@@ -1,4 +1,4 @@
-import { playbackSpeed } from '@practice-brain/core';
+import { orderBars, playbackSpeed, type SpotBars } from '@practice-brain/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadAlphaTab, type AlphaTabModule } from './alphatab';
 import { plainScoreError } from './scoreError';
@@ -28,6 +28,13 @@ interface ScoreViewProps {
   playback?: { tempo?: number; allowed?: boolean };
   /** Extra keys for the controls row, before Play (the session's Score toggle). */
   controls?: ReactNode;
+  /**
+   * NOT-6: called with the bars dragged across (or the one bar clicked).
+   * Fixed when alphaTab is created: pass it from the first render.
+   */
+  onBars?: (bars: SpotBars) => void;
+  /** Called with the number of bars once a score loads. */
+  onBarCount?: (count: number) => void;
 }
 
 /**
@@ -40,6 +47,8 @@ export function ScoreView({
   onTracks,
   playback,
   controls,
+  onBars,
+  onBarCount,
 }: ScoreViewProps) {
   const host = useRef<HTMLDivElement>(null);
   /** The score's own scroll area (NOT-9): long scores scroll here, never the page. */
@@ -58,8 +67,15 @@ export function ScoreView({
   /** The loaded score's own tempo, which playback speed is measured against. */
   const [scoreTempo, setScoreTempo] = useState<number>();
 
+  const barsCallback = useRef(onBars);
+  const barCountCallback = useRef(onBarCount);
+  /** Whether bars can be picked by dragging; fixed when alphaTab is created. */
+  const selectable = useRef(onBars !== undefined);
+
   useEffect(() => {
     tracksCallback.current = onTracks;
+    barsCallback.current = onBars;
+    barCountCallback.current = onBarCount;
   });
 
   // Create the alphaTab view once.
@@ -104,7 +120,26 @@ export function ScoreView({
       instance.scoreLoaded.on((score) => {
         setScoreTempo(score.tempo);
         tracksCallback.current?.(score.tracks.map((t) => t.name));
+        barCountCallback.current?.(score.masterBars.length);
       });
+      if (selectable.current) {
+        // Bar numbers are 1-based; a drag from bar 12 back to 9 is bars 9–12.
+        const barOf = (beat: { voice: { bar: { index: number } } }) => beat.voice.bar.index + 1;
+        let from: number | undefined;
+        let last: number | undefined;
+        instance.beatMouseDown.on((beat) => {
+          from = barOf(beat);
+          last = from;
+        });
+        instance.beatMouseMove.on((beat) => {
+          last = barOf(beat);
+        });
+        instance.beatMouseUp.on((beat) => {
+          const to = beat === null ? last : barOf(beat);
+          if (from !== undefined && to !== undefined) barsCallback.current?.(orderBars(from, to));
+          from = undefined;
+        });
+      }
       if (playable.current) {
         const playingState = alphaTab.synth.PlayerState.Playing;
         instance.playerReady.on(() => setPlayerReady(true));

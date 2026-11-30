@@ -47,6 +47,12 @@ export type ScoreRef =
       system?: 'caged' | '3nps';
     };
 
+/** A problem spot's bars (NOT-6), 1-based and inclusive. */
+export interface SpotBars {
+  start: number;
+  end: number;
+}
+
 export interface Item extends RecordMeta {
   name: string;
   type: ItemType;
@@ -78,6 +84,10 @@ export interface Item extends RecordMeta {
   intervalDays?: number;
   /** When it's next due (GEN-8); unset = last played + interval, or now if never played. */
   dueAt?: ISODate;
+  /** NOT-6: a problem spot's parent item, with `bars`. */
+  parentId?: UUID;
+  /** NOT-6: the bars of the parent's score this spot covers. */
+  bars?: SpotBars;
   /** Set when an entry is logged with any outcome except 'skipped'. */
   lastPlayedAt?: ISODate;
   /** When status last changed (for the Learning → Known KPI). */
