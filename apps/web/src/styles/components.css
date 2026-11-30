@@ -196,6 +196,14 @@
 }
 
 .library__name {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
   font: 600 22px/1.2 var(--font-names);
   overflow-wrap: anywhere;
 }
@@ -205,6 +213,11 @@
   font-family: var(--font-numbers);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.library__name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--pencil);
 }
 
 @media (max-width: 700px) {

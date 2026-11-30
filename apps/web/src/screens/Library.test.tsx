@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderWithServices } from '../test/services';
+import { renderWithServices, testServices } from '../test/services';
 import { Library } from './Library';
 
 describe('Library: add an item', () => {
@@ -58,5 +58,84 @@ describe('Library: add an item', () => {
 
     expect(screen.getByText('Tempo should be 20–400 bpm.')).toBeInTheDocument();
     expect(await services.repositories.items.list()).toEqual([]);
+  });
+});
+
+describe('Library: edit an item', () => {
+  async function withItem() {
+    const services = testServices();
+    const created = await services.repositories.items.create({
+      name: 'A Dorian, position 5',
+      type: 'scale',
+      status: 'learning',
+      keys: ['A', 'D'],
+      currentKey: 'D',
+      tempo: 96,
+      targetTempo: 120,
+      tags: ['alt picking'],
+    });
+    renderWithServices(<Library />, services);
+    return { services, created };
+  }
+
+  it('editing an item saves the new tempo', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('A Dorian, position 5');
+    expect(screen.getByLabelText('Keys')).toHaveValue('A, D');
+    expect(screen.getByLabelText('Current key')).toHaveValue('D');
+    const tempo = screen.getByLabelText('Tempo (bpm)');
+    expect(tempo).toHaveValue(96);
+
+    await user.clear(tempo);
+    await user.type(tempo, '104');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('104 / 120 bpm')).toBeInTheDocument();
+    const saved = await services.repositories.items.get(created.id);
+    expect(saved?.tempo).toBe(104);
+    expect(saved?.currentKey).toBe('D');
+    expect(saved?.createdAt).toBe(created.createdAt);
+    expect((saved?.updatedAt ?? '') > created.updatedAt).toBe(true);
+  });
+
+  it('cancel leaves the item unchanged', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Name'));
+    await user.type(screen.getByLabelText('Name'), 'Something else');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('button', { name: 'A Dorian, position 5' })).toBeInTheDocument();
+    expect(await services.repositories.items.get(created.id)).toEqual(created);
+  });
+
+  it('clearing the target tempo removes it', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Target tempo (bpm)'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('no goal')).toBeInTheDocument();
+    expect((await services.repositories.items.get(created.id))?.targetTempo).toBeUndefined();
+  });
+
+  it('edits use the same validation as adding', async () => {
+    const user = userEvent.setup();
+    const { services, created } = await withItem();
+
+    await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
+    await user.clear(screen.getByLabelText('Name'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Give it a name.')).toBeInTheDocument();
+    expect(await services.repositories.items.get(created.id)).toEqual(created);
   });
 });
