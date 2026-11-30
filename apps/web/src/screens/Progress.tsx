@@ -1,9 +1,13 @@
 import {
+  FROM_MEMORY_LABEL,
   ITEM_TYPES,
   averagePercentOfGoal,
+  fromMemoryCount,
   goalHeadline,
+  practiceTimeLabel,
   progressRows,
   tempoHistory,
+  typeBreakdown,
   type Item,
   type ItemType,
   type ProgressSort,
@@ -31,7 +35,8 @@ export function Progress() {
     let live = true;
     void (async () => {
       const [items, entries] = await Promise.all([
-        repositories.items.list(),
+        // Deleted items keep their practised time in the type cards.
+        repositories.items.list({ includeDeleted: true }),
         repositories.sessions.listAllEntries(),
       ]);
       if (live) setRecords({ items, entries });
@@ -48,11 +53,43 @@ export function Progress() {
     ...(type === 'all' ? {} : { type }),
   });
   const today = now();
+  const breakdown = typeBreakdown(records.items, records.entries, today);
+  const songs = records.items.filter((i) => i.type === 'song');
+  const memory = fromMemoryCount(songs, records.entries);
 
   return (
     <main className="page progress">
       <h1>Progress</h1>
       {average !== undefined && <p className="progress__headline">{goalHeadline(average)}</p>}
+
+      {/* PRG-9: one card per type, to keep the library balanced. */}
+      <div className="kpis">
+        {breakdown.map((b) => (
+          <section
+            key={b.type}
+            className="sheet kpi breakdown"
+            aria-labelledby={`breakdown-${b.type}`}
+          >
+            <h2 id={`breakdown-${b.type}`} className="label">
+              {TYPE_LABELS[b.type]}s
+            </h2>
+            <p className="balance__counts">
+              <span className="balance__known">
+                <span aria-hidden="true">●</span> {b.known} Known
+              </span>
+              <span>
+                <span aria-hidden="true">◐</span> {b.learning} Learning
+              </span>
+            </p>
+            <p className="breakdown__time">{practiceTimeLabel(b.monthSeconds)} this month</p>
+            {b.type === 'song' && memory.total > 0 && (
+              <p className="breakdown__time">
+                {FROM_MEMORY_LABEL}: {memory.played} of {memory.total}
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
 
       <div className="library__tools">
         <div className="filters" role="group" aria-label="Type">
