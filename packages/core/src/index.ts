@@ -1,0 +1,9 @@
+/**
+ * Public API of @practice-brain/core.
+ *
+ * Everything the web app (and a later Expo app) uses from core is exported
+ * here. Core stays pure: no React, no Dexie, no DOM or browser APIs, and no
+ * Date.now() or Math.random(). Lint enforces this.
+ */
+
+export const APP_NAME = 'Practice Brain';

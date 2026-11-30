@@ -48,16 +48,19 @@ Do not add Next.js, a backend server, Tailwind or another CSS framework, or a st
 
 ## Commands
 
-Set up in FND-1. Until then there is no code.
+Node 22 (see `.nvmrc`), npm workspaces.
 
 ```
 npm install
-npm run dev          # web app
-npm test             # Vitest, all workspaces
-npm run test:e2e     # Playwright
-npm run typecheck
-npm run lint
+npm run dev          # web app at http://localhost:5173
+npm test             # Vitest, all workspaces (core + web)
+npm run typecheck    # tsc, strict, every workspace
+npm run lint         # ESLint; also enforces core purity and the Dexie boundary
+npm run build        # core declarations + web production build
+npm run test:e2e     # Playwright (added with the first E2E story, FND-4)
 ```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, test and build on every push and pull request.
 
 ## Out of scope for the MVP
 
