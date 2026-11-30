@@ -59,7 +59,7 @@ Four faces, each with one job. All are free on Google Fonts.
 | Role | Face | Used for |
 | --- | --- | --- |
 | Names | Fraunces SemiBold | Item names, screen titles. The notebook voice. |
-| Numbers | IBM Plex Mono, tabular figures | Timer, tempo, keys, KPIs, labels. Digits never shift width. |
+| Numbers | IBM Plex Mono, tabular figures | Timer, tempo, keys, KPIs, labels. Digits never shift width. Keys always use ♯ and ♭, never # or b. |
 | Interface | IBM Plex Sans | Buttons, body text, forms. Sturdier than mono at a distance. |
 | Notes | Caveat SemiBold | Pencil notes only, 60 characters max. Never for data or buttons. |
 
@@ -116,6 +116,7 @@ The core set, enough to build the session, library and wrap-up screens.
 | Pencil note | Caveat 36 px in `--pencil`, slight −1° tilt, up to 60 characters | Shown, editing (plain text field), empty ("+ note") | Journal |
 | Tempo nudge | − and + keys either side of the bpm, steps of 4 bpm | Rest, pressed, at goal | Hardware Panel |
 | Up next | Fraunces 28 px name with chip, on a ruled strip under the sheet | Next item, last item ("Last one") | Journal |
+| Toggle chips | Pill chips in a wrapping row (item editor Keys and Technique tags), 44 px tall. Off: `--ink-soft` on `--rule` outline. On: solid `--ink`. A value that isn't valid is struck through in `--alert` | Off, on, invalid | Journal |
 | Mode selector | Three large segmented keys: Just Play, Practice, Challenge, each with its Known/Learning split shown as a bar | Selected uses `--pencil` border | Hardware Panel |
 | Library row | One ruled line per item: name, chip, key progress (5/12), tempo / goal, days since played | Default, stale ("14 days" in `--alert`), selected | Journal + Coach |
 

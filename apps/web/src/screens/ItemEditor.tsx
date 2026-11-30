@@ -1,14 +1,18 @@
 import {
   ITEM_TYPES,
+  KEYS,
   SCALES,
   SCALE_KEYS,
   SCORE_FILE_ACCEPT,
+  formatKey,
   hasErrors,
   isScaleId,
   isScaleKey,
   normalizeItem,
   positionCount,
   positionLabel,
+  readKey,
+  sortKeys,
   validateItem,
   type ItemErrors,
   type ItemStatus,
@@ -21,9 +25,11 @@ import {
   validateScoreFile,
 } from '@practice-brain/core';
 import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ChipPicker } from '../components/ChipPicker';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
 import { generatedSource } from '../notation/generatedSource';
+import { TYPE_LABELS } from './labels';
 
 /** A score file chosen in the editor, not yet stored. */
 export interface ScoreUpload {
@@ -38,19 +44,14 @@ type FileRef = Extract<ScoreRef, { kind: 'file' }>;
 /** The file on the Score tab: one already stored, or one just chosen. */
 type AttachedFile = { kind: 'stored'; ref: FileRef } | { kind: 'upload'; upload: ScoreUpload };
 
-const TYPE_LABELS: Record<ItemType, string> = {
-  scale: 'Scale',
-  song: 'Song',
-  lick: 'Lick',
-  exercise: 'Exercise',
-};
 
 /** Form values as typed. Numbers stay strings until save. */
 interface FormValues {
   name: string;
   type: ItemType;
   status: ItemStatus;
-  keys: string;
+  /** Stored spellings (ASCII); names that are not keys are kept as typed. */
+  keys: string[];
   currentKey: string;
   tempo: string;
   targetTempo: string;
@@ -68,7 +69,7 @@ const EMPTY: FormValues = {
   name: '',
   type: 'scale',
   status: 'learning',
-  keys: '',
+  keys: [],
   currentKey: '',
   tempo: '',
   targetTempo: '',
@@ -91,8 +92,8 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     name: item.name ?? '',
     type: item.type ?? 'scale',
     status: item.status ?? 'learning',
-    keys: (item.keys ?? []).join(', '),
-    currentKey: item.currentKey ?? '',
+    keys: sortKeys(cleanKeys(item.keys ?? [])),
+    currentKey: item.currentKey === undefined ? '' : readKey(item.currentKey),
     tempo: item.tempo?.toString() ?? '',
     targetTempo: item.targetTempo?.toString() ?? '',
     tags: (item.tags ?? []).join(', '),
@@ -108,6 +109,12 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
 }
 
 const splitList = (s: string) => s.split(',');
+
+/** Known spellings in their stored form ("bb" → "Bb"), without repeats. */
+const cleanKeys = (keys: readonly string[]) =>
+  keys.map(readKey).filter((k, i, all) => k !== '' && all.indexOf(k) === i);
+
+const isKey = (k: string) => (KEYS as readonly string[]).includes(k);
 const toBpm = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
 /** The item the form describes. Fields the form doesn't show come from `base`. */
@@ -117,7 +124,7 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     name: v.name,
     type: v.type,
     status: v.status,
-    keys: splitList(v.keys),
+    keys: v.keys,
     currentKey: v.currentKey === '' ? undefined : v.currentKey,
     tempo: toBpm(v.tempo),
     targetTempo: toBpm(v.targetTempo),
@@ -241,9 +248,15 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
   };
   const generated = preview?.kind === 'generated-scale' ? preview : undefined;
 
-  const keyOptions = splitList(values.keys)
-    .map((k) => k.trim())
-    .filter((k, i, all) => k !== '' && all.indexOf(k) === i);
+  const keyOptions = values.keys;
+  const notKeys = values.keys.filter((k) => !isKey(k));
+
+  function toggleKey(key: string) {
+    setValues((v) => ({
+      ...v,
+      keys: v.keys.includes(key) ? v.keys.filter((k) => k !== key) : sortKeys([...v.keys, key]),
+    }));
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -351,16 +364,21 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
               </fieldset>
             </div>
 
+            <ChipPicker
+              legend="Keys"
+              options={[...KEYS, ...notKeys].map((k) => ({ value: k, label: formatKey(k) }))}
+              selected={values.keys}
+              invalid={notKeys}
+              onToggle={toggleKey}
+              describedBy={notKeys.length > 0 ? `${id}-keys-error` : undefined}
+            />
+            {notKeys.length > 0 && (
+              <p className="field__error" id={`${id}-keys-error`}>
+                Not a key: {notKeys.join(', ')}
+              </p>
+            )}
+
             <div className="editor__row">
-              <div className="field">
-                <label htmlFor={`${id}-keys`}>Keys</label>
-                <input
-                  id={`${id}-keys`}
-                  value={values.keys}
-                  onChange={(e) => set('keys', e.target.value)}
-                  placeholder="A, D, G"
-                />
-              </div>
               <div className="field">
                 <label htmlFor={`${id}-current-key`}>Current key</label>
                 <select
@@ -374,7 +392,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
                   </option>
                   {keyOptions.map((k) => (
                     <option key={k} value={k}>
-                      {k}
+                      {formatKey(k)}
                     </option>
                   ))}
                 </select>
@@ -501,7 +519,7 @@ export function ItemEditor({ title, initial, onSave, onCancel, onRemove }: ItemE
                   >
                     {SCALE_KEYS.map((k) => (
                       <option key={k} value={k}>
-                        {k}
+                        {formatKey(k)}
                       </option>
                     ))}
                   </select>

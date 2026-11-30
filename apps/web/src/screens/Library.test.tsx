@@ -12,7 +12,9 @@ describe('Library: add an item', () => {
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     expect(screen.getByRole('radio', { name: '◐ Learning' })).toBeChecked();
     await user.type(screen.getByLabelText('Name'), 'A Dorian, position 5');
-    await user.type(screen.getByLabelText('Keys'), 'A, D');
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    await user.click(within(keys).getByRole('button', { name: 'A' }));
+    await user.click(within(keys).getByRole('button', { name: 'D' }));
     await user.type(screen.getByLabelText('Tempo (bpm)'), '96');
     await user.type(screen.getByLabelText('Technique tags'), 'alt picking');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -27,8 +29,8 @@ describe('Library: add an item', () => {
     expect(saved).toMatchObject({
       name: 'A Dorian, position 5',
       status: 'learning',
-      keys: ['A', 'D'],
-      currentKey: 'A',
+      keys: ['D', 'A'],
+      currentKey: 'D',
       tempo: 96,
       tags: ['alt picking'],
     });
@@ -85,7 +87,10 @@ describe('Library: edit an item', () => {
     await user.click(await screen.findByRole('button', { name: 'A Dorian, position 5' }));
     expect(screen.getByRole('heading', { name: 'Edit item' })).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('A Dorian, position 5');
-    expect(screen.getByLabelText('Keys')).toHaveValue('A, D');
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    expect(within(keys).getByRole('button', { name: 'A' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(keys).getByRole('button', { name: 'D' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(keys).getByRole('button', { name: 'E' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByLabelText('Current key')).toHaveValue('D');
     const tempo = screen.getByLabelText('Tempo (bpm)');
     expect(tempo).toHaveValue(96);
@@ -305,5 +310,55 @@ describe('Library: browse', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     expect(screen.getByRole('heading', { name: 'Add item' })).toBeInTheDocument();
+  });
+});
+
+describe('Library: keys', () => {
+  it('picked keys are stored as ASCII and shown with symbols', async () => {
+    const user = userEvent.setup();
+    const { services } = renderWithServices(<Library />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }));
+    await user.type(screen.getByLabelText('Name'), 'Mixolydian run');
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    expect(within(keys).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B',
+    ]);
+    await user.click(within(keys).getByRole('button', { name: 'B♭' }));
+    await user.click(within(keys).getByRole('button', { name: 'C♯' }));
+    expect(screen.getByLabelText('Current key')).toHaveTextContent('C♯');
+    await user.selectOptions(screen.getByLabelText('Current key'), 'B♭');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const list = await screen.findByRole('list', { name: 'Library items' });
+    expect(within(list).getByText('Scale · B♭')).toBeInTheDocument();
+    const [saved] = await services.repositories.items.list();
+    expect(saved).toMatchObject({ keys: ['C#', 'Bb'], currentKey: 'Bb' });
+  });
+
+  it('reads typed MVP keys and flags names that are not keys', async () => {
+    const user = userEvent.setup();
+    const services = testServices();
+    await services.repositories.items.create({
+      name: 'Old lick',
+      type: 'lick',
+      status: 'learning',
+      keys: ['bb', 'H'],
+      currentKey: 'bb',
+      tags: [],
+    });
+    renderWithServices(<Library />, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Old lick' }));
+    const keys = screen.getByRole('group', { name: 'Keys' });
+    expect(within(keys).getByRole('button', { name: 'B♭' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Not a key: H')).toBeInTheDocument();
+
+    await user.click(within(keys).getByRole('button', { name: 'H' }));
+    expect(screen.queryByText('Not a key: H')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('list', { name: 'Library items' });
+    const [saved] = await services.repositories.items.list();
+    expect(saved).toMatchObject({ keys: ['Bb'], currentKey: 'Bb' });
   });
 });

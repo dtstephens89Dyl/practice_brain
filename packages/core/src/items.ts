@@ -1,6 +1,7 @@
 /**
  * Library item rules: validation and defaults for the item form.
  */
+import { parseKey } from './keys';
 import type { Item, ItemPatch, ItemStatus, NewItem } from './model';
 
 export const MIN_TEMPO = 20;
@@ -36,18 +37,22 @@ export function cleanList(values: readonly string[]): string[] {
   return out;
 }
 
+/** A known key spelling in its stored form ("bb" → "Bb"); other names as typed, trimmed. */
+export const readKey = (text: string): string => parseKey(text) ?? text.trim();
+
 /**
- * Tidies an item before saving: trims the name, cleans keys and tags, and
+ * Tidies an item before saving: trims the name, reads keys (LIB-6), cleans keys and tags, and
  * makes the current key one of the keys (the first key when none is chosen).
  */
 export function normalizeItem<T extends NewItem>(item: T): T {
-  const keys = cleanList(item.keys);
+  const keys = cleanList(item.keys.map(readKey));
   const tags = cleanList(item.tags);
+  const typedCurrent = item.currentKey === undefined ? undefined : readKey(item.currentKey);
   const currentKey =
     keys.length === 0
-      ? item.currentKey?.trim() || undefined
-      : item.currentKey !== undefined && keys.includes(item.currentKey.trim())
-        ? item.currentKey.trim()
+      ? typedCurrent || undefined
+      : typedCurrent !== undefined && keys.includes(typedCurrent)
+        ? typedCurrent
         : keys[0];
   const out: T = { ...item, name: item.name.trim(), keys, tags, currentKey };
   if (out.currentKey === undefined) delete out.currentKey;

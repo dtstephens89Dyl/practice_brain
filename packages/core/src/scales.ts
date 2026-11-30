@@ -148,7 +148,7 @@ function at<T>(xs: readonly T[], i: number): T {
   return x;
 }
 
-function parseKey(key: string): { letter: number; pc: number } {
+function parseRoot(key: string): { letter: number; pc: number } {
   const match = /^([A-Ga-g])(#{1,2}|b{1,2})?$/.exec(key.trim());
   if (match === null) throw new Error(`Unknown key: ${key}`);
   const letter = 'CDEFGAB'.indexOf(at(match, 1).toUpperCase());
@@ -159,7 +159,7 @@ function parseKey(key: string): { letter: number; pc: number } {
 
 export function isScaleKey(key: string): boolean {
   try {
-    parseKey(key);
+    parseRoot(key);
     return true;
   } catch {
     return false;
@@ -172,7 +172,7 @@ function accidental(shift: number): string {
 
 /** Signed accidentals per note: +1 sharp, -1 flat. */
 function spellWithShifts(scale: ScaleDef, key: string): { name: string; shift: number }[] {
-  const root = parseKey(key);
+  const root = parseRoot(key);
   return scale.intervals.map((interval, i) => {
     const letter = (root.letter + at(scale.degrees, i)) % 7;
     let shift = mod12(root.pc + interval - at(LETTER_PC, letter));
@@ -264,7 +264,7 @@ export function generateScale(
   if (!Number.isInteger(position) || position < 1 || position > count) {
     throw new Error(`No position ${position} for ${d.name} (${system})`);
   }
-  const root = parseKey(key);
+  const root = parseRoot(key);
   const names = spellWithShifts(d, key).map((n) => n.name);
   const n = d.intervals.length;
   const degree = system === 'caged' ? Math.round(((position - 1) * n) / 5) : position - 1;
