@@ -27,6 +27,8 @@ export interface RecordMeta {
 }
 
 export type ScoreFormat = 'gp' | 'gpx' | 'gp3' | 'gp4' | 'gp5' | 'musicxml' | 'mxl';
+/** What a stored score file holds: a format alphaTab reads, or a PDF (NOT-10). */
+export type ScoreFileFormat = ScoreFormat | 'pdf';
 
 export type ScoreRef =
   | { kind: 'alphatex'; source: string }
@@ -38,6 +40,8 @@ export type ScoreRef =
       /** Which track of a multi-track file to show (0-based); first track when absent. */
       track?: number;
     }
+  /** NOT-10: a PDF, shown page by page as images. No playback, cursor or transposition. */
+  | { kind: 'pdf'; fileId: UUID; fileName: string }
   | {
       kind: 'generated-scale';
       scale: string;
@@ -169,7 +173,7 @@ export type SessionPatch = Partial<NewSession>;
 export interface ScoreFile extends RecordMeta {
   itemId: UUID;
   fileName: string;
-  format: ScoreFormat;
+  format: ScoreFileFormat;
   /** The file's bytes. Emptied when the file is deleted. */
   data: Uint8Array;
 }

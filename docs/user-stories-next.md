@@ -415,6 +415,44 @@ As Dylan, I want to be told when a spot is clean, so that I put it back into the
 - Component: `wrap-up suggests playing a clean spot in context`
 - Component: `the parent shows the clean spot once`
 
+## Added: PDF scores
+
+Not slotted into a release; built on its own while other work was paused.
+
+### NOT-10 Attach a PDF score
+
+Added from Dylan's request on 2026-12-01.
+
+As Dylan, I want to attach a PDF as a song's score, so that sheet music I only have as a PDF shows on the music stand while I practise.
+
+**Why:** the Score tab only took alphaTex, generated scales and Guitar Pro / MusicXML files (NOT-1 to NOT-3). A lot of real sheet music and tab only exists as PDF. alphaTab stays for everything it does now; a PDF is one more kind of score next to it.
+
+**Acceptance criteria**
+- Given the Score tab, then the file picker also accepts `.pdf` up to 10 MB (`validateScoreFile` in core). Other types and bigger files are refused with the existing messages.
+- Given a valid PDF, then its bytes are stored in `scoreFiles` through `ScoreFileRepository` (no other code touches Dexie), and the item links to it with a new `ScoreRef` variant `{ kind: 'pdf', fileId, fileName }`. Replacing or removing it follows NOT-2's rules (soft delete, Undo brings it back).
+- Given an item with a PDF in a session, then the score panel shows every page, drawn to the panel's width with nothing cut off on the right at 1440×900 or 1024×768, and scrolls vertically inside its own zone. The page itself never scrolls and the other three zones never move (NOT-9 rules).
+- Given the keyboard, then ↑ and ↓ scroll the PDF and "−" / "+" zoom it (75 / 100 / 125 / 150%, the same remembered zoom as NOT-9). The pedal keys keep their session meanings.
+- Given "Play from memory" (SES-11) on an item with a PDF, then the PDF is hidden, the panel says "From memory", and Peek (P) shows it and marks the entry `peeked`.
+- Given a PDF score, then there is no Play button, no tempo cursor and no key transposition, and the score row says "PDF: no playback" in words. Tempo nudges and logging still work as for any item.
+- Given the editor, then its preview shows the PDF with the same rules.
+- Given no network (PWA offline), then an attached PDF still opens: the viewer code is precached and the bytes come from IndexedDB.
+- Given a backup export (FND-6), then PDF scores are included and restore.
+- Given a file that isn't a readable PDF, then the editor says "That PDF couldn't be opened" and nothing is saved.
+- Given a copy-protected PDF (owner password, printing allowed, copying not, as Finale exports), then it opens and draws like any other.
+
+**Known limits (not in this story)**
+- No playback, cursor, tempo-synced follow or transposition for PDFs. They are images of music, not notes alphaTab can read.
+- No problem spots (NOT-6 to NOT-8) on a PDF, since those are bar ranges.
+- "Import scores" (NOT-5) keeps skipping PDFs. Bulk PDF import can be a later story.
+- Cloud storage for PDFs comes with ACC-3, which already covers `scoreFiles`.
+
+**Tests**
+- Unit: `accepts a pdf up to 10 MB and refuses larger files`
+- Component: `attaching a pdf stores it and links it as a pdf score`
+- Component: `a pdf score shows no playback controls`
+- Component: `from memory hides a pdf score until peek`
+- E2E: `a multi-page pdf scrolls to its last page without scrolling the page` (1440×900 and 1024×768, with a fixture PDF written for the test)
+
 ## Later: Account and sync
 
 Needs Dylan's go-ahead before work starts, because it adds a hosted Supabase project. The stories are outlined here and get named tests when they are planned.
