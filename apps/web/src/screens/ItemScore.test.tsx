@@ -183,7 +183,7 @@ describe("Score files", () => {
     await user.click(screen.getByRole("tab", { name: "Score" }));
     await user.upload(
       screen.getByLabelText("Attach a file"),
-      new File(["x"], "lick.pdf"),
+      new File(["x"], "lick.png"),
     );
     expect(
       await screen.findByText("That file type isn't supported"),

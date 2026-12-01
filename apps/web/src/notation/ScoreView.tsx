@@ -2,6 +2,7 @@ import { orderBars, playbackSpeed, type SpotBars } from '@practice-brain/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadAlphaTab, type AlphaTabModule } from './alphatab';
 import { plainScoreError } from './scoreError';
+import { ZoomControl } from './ZoomControl';
 import { readZoom, stepZoom, writeZoom, type ScoreZoom } from './zoom';
 
 type Api = InstanceType<AlphaTabModule['AlphaTabApi']>;
@@ -255,29 +256,7 @@ export function ScoreView({
         {playback !== undefined && tempo !== undefined && (
           <span className="score__tempo">{tempo} bpm</span>
         )}
-        <span className="score__zoom">
-          <button
-            type="button"
-            className="key key--quiet"
-            aria-label="Zoom out"
-            disabled={zoom === stepZoom(zoom, -1)}
-            onClick={() => changeZoom(-1)}
-          >
-            −
-          </button>
-          <span className="score__zoom-level" aria-live="polite">
-            {zoom}%
-          </span>
-          <button
-            type="button"
-            className="key key--quiet"
-            aria-label="Zoom in"
-            disabled={zoom === stepZoom(zoom, 1)}
-            onClick={() => changeZoom(1)}
-          >
-            +
-          </button>
-        </span>
+        <ZoomControl zoom={zoom} onZoom={changeZoom} />
       </div>
       {error !== null && (
         <p className="score__error" role="status">

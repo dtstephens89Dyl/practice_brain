@@ -358,6 +358,11 @@
   max-height: none;
 }
 
+/* NOT-10: "PDF: no playback" is read from the stand. */
+.session__score .score__note {
+  font-size: 22px;
+}
+
 /* The tempo readout already shows the playback tempo at stand size. */
 .session__score .score__tempo {
   display: none;

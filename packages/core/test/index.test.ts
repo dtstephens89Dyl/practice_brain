@@ -8,7 +8,10 @@ const coreDir = fileURLToPath(new URL('..', import.meta.url));
 describe('core public API', () => {
   it('core package builds and exports its public API', () => {
     // Builds: the strict compile of src (no DOM lib) must succeed.
-    execFileSync('npx', ['tsc', '-p', 'tsconfig.json'], { cwd: coreDir, stdio: 'pipe' });
+    execFileSync('npx', ['tsc', '-p', 'tsconfig.json'], {
+      cwd: coreDir,
+      stdio: 'pipe',
+    });
 
     // Exports: the public surface is exactly what we expect. Add new exports here.
     expect(Object.keys(core).sort()).toEqual([
@@ -55,6 +58,7 @@ describe('core public API', () => {
       'SCORE_FILE_ACCEPT',
       'SCORE_FILE_MAX_BYTES',
       'SCORE_FILE_MESSAGES',
+      'SCORE_IMPORT_ACCEPT',
       'SESSION_LENGTHS',
       'SESSION_MODES',
       'SPARKLINE_SESSIONS',
@@ -170,6 +174,7 @@ describe('core public API', () => {
       'rotatesKeys',
       'scaleName',
       'scaleTex',
+      'scoreFileFormat',
       'scoreFormat',
       'sessionReducer',
       'sessionsThisWeek',
@@ -197,6 +202,7 @@ describe('core public API', () => {
       'totalTempoGain',
       'typeBreakdown',
       'validBars',
+      'validateImportFile',
       'validateItem',
       'validateScoreFile',
       'warmUpTempo',

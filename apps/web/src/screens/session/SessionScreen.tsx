@@ -411,6 +411,12 @@ function RunningSession({
       // NOT-9: ↑ and ↓ scroll an open score inside its own area.
       const area = document.querySelector('.session__score .score__viewport');
       if (area !== null) area.scrollTop += e.key === 'ArrowDown' ? SCORE_SCROLL_PX : -SCORE_SCROLL_PX;
+    } else if ((e.key === '-' || e.key === '+' || e.key === '=') && scoreOpen) {
+      // NOT-10: "−" and "+" press the score row's zoom keys (notation or PDF).
+      const name = e.key === '-' ? 'Zoom out' : 'Zoom in';
+      document
+        .querySelector<HTMLButtonElement>(`.session__score button[aria-label="${name}"]`)
+        ?.click();
     } else if (e.key === 'ArrowLeft') {
       nudge(-1);
     } else if (e.key === 'ArrowRight') {
