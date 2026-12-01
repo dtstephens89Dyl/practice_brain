@@ -26,7 +26,7 @@ export interface RecordMeta {
   deletedAt?: ISODate;
 }
 
-export type ScoreFormat = 'gp' | 'gpx' | 'gp5' | 'musicxml';
+export type ScoreFormat = 'gp' | 'gpx' | 'gp3' | 'gp4' | 'gp5' | 'musicxml' | 'mxl';
 
 export type ScoreRef =
   | { kind: 'alphatex'; source: string }

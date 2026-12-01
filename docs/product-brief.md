@@ -46,7 +46,7 @@ Practice Brain keeps a library of what you are working on, builds a balanced pra
 - Items moved from Learning to Known, with a "Ready to mark Known?" prompt.
 
 ### 5. Notation and tab (alphaTab)
-- Attach an optional score to any item: type it in alphaTex, or import a Guitar Pro (.gp, .gpx, .gp5) or MusicXML file from your own collection.
+- Attach an optional score to any item: type it in alphaTex, or import a Guitar Pro (.gp, .gpx, .gp3, .gp4, .gp5) or MusicXML (.musicxml, .xml, .mxl) file from your own collection.
 - Generate scale notation and tab by scale, key and position.
 - Play the score back at the item's current tempo with a following cursor.
 - The app never ships copyrighted tabs. Song files come from the player's own collection.
