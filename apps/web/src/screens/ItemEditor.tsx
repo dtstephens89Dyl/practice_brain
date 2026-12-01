@@ -831,7 +831,7 @@ export function ItemEditor({
                   {fileError}
                 </p>
               )}
-              <p className="editor__hint">Guitar Pro (.gp, .gpx, .gp5) or MusicXML, up to 10 MB.</p>
+              <p className="editor__hint">Guitar Pro (.gp, .gpx, .gp3, .gp4, .gp5) or MusicXML (.musicxml, .xml, .mxl), up to 10 MB.</p>
             </div>
             <div className="field">
               <label htmlFor={`${id}-tex`}>alphaTex</label>
