@@ -51,6 +51,12 @@ export type ScoreRef =
       system?: 'caged' | '3nps';
     };
 
+/** A song's chord chart (CHD-1): ChordPro text, kept beside any score. */
+export interface ItemChart {
+  /** ChordPro; pasted chords over words is converted before it is stored. */
+  source: string;
+}
+
 /** A problem spot's bars (NOT-6), 1-based and inclusive. */
 export interface SpotBars {
   start: number;
@@ -80,6 +86,8 @@ export interface Item extends RecordMeta {
   /** Latest pencil note, at most 60 characters. */
   lastNote?: string;
   score?: ScoreRef;
+  /** Songs only: a chord chart (CHD-1). */
+  chart?: ItemChart;
   /** Move to the next key after each play (GEN-7). Unset means on for scales. */
   rotateKeys?: boolean;
   /** Hide the score in sessions until Peek (SES-11). Only set with a score. */

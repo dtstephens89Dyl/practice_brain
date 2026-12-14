@@ -35,6 +35,13 @@ describe('library items', () => {
     expect(item.keys).toEqual(['A', 'D']);
     expect(item.tags).toEqual(['bends']);
   });
+
+  it('normalizeItem keeps a chart on songs only and drops an empty one', () => {
+    const chart = { source: '[G]Morning' };
+    expect(normalizeItem(newItem({ type: 'song', chart })).chart).toEqual(chart);
+    expect('chart' in normalizeItem(newItem({ type: 'lick', chart }))).toBe(false);
+    expect('chart' in normalizeItem(newItem({ type: 'song', chart: { source: '  ' } }))).toBe(false);
+  });
 });
 
 describe('status changes', () => {

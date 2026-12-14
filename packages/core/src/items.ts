@@ -72,6 +72,8 @@ export function normalizeItem<T extends NewItem>(item: T): T {
   else out.genre = genre;
   // From memory needs a score to hide (SES-11).
   if (out.fromMemory !== true || out.score === undefined) delete out.fromMemory;
+  // Only songs carry a chord chart, and an empty one is no chart (CHD-1).
+  if (out.type !== 'song' || out.chart === undefined || out.chart.source.trim() === '') delete out.chart;
   // Only songs carry a tonality (LIB-7).
   if (out.type !== 'song' || out.tonality === undefined) delete out.tonality;
   return out;

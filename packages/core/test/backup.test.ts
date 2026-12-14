@@ -77,6 +77,21 @@ describe('backup', () => {
     expect((await restored.scoreFiles.get(pdf.id))?.data).toEqual(pdf.data);
   });
 
+  it('a chord chart survives a backup (CHD-1)', async () => {
+    const repos = await library();
+    const [item] = await repos.items.list();
+    if (item === undefined) throw new Error('no item');
+    await repos.items.update(item.id, { chart: { source: '{key: G}\n[G]Morning [C]light' } });
+    const tables = await repos.backup.exportAll();
+    const parsed = parseBackup(JSON.parse(JSON.stringify(toBackup(tables, new Date()))));
+    if ('error' in parsed) throw new Error(parsed.error);
+    const restored = createMemoryRepositories(testDeps());
+    await restored.backup.replaceAll(parsed.tables);
+    expect((await restored.items.get(item.id))?.chart).toEqual({
+      source: '{key: G}\n[G]Morning [C]light',
+    });
+  });
+
   it('rejects a file from a newer version', async () => {
     const backup = toBackup(await (await library()).backup.exportAll(), new Date());
     expect(parseBackup({ ...backup, version: 2 })).toEqual({ error: BACKUP_MESSAGES.newer });
