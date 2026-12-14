@@ -415,6 +415,117 @@ As Dylan, I want to be told when a spot is clean, so that I put it back into the
 - Component: `wrap-up suggests playing a clean spot in context`
 - Component: `the parent shows the clean spot once`
 
+## Release 0.7: Chord charts
+
+Added from Dylan's request on 2026-12-14: chord charts like the ones on Ultimate Guitar (lyrics with chords above the words, section labels, chord diagrams, transpose, autoscroll). Decisions Dylan approved on 2026-12-14:
+
+1. **Format:** a chart is ChordPro text. Chords-over-words text (the usual Ultimate Guitar layout) is converted to ChordPro when pasted.
+2. **No new library:** the parser, converter and transposer are written in `packages/core`. ChordSheetJS is GPL-2.0-only, so it is not used.
+3. **Beside the score:** a chart is its own field, so a song can have both a score (tab file, alphaTex) and a chart.
+4. **Autoscroll is opt-in** and moves only the chart area; pedal paging is the default. This is the one exception to "nothing moves while the timer runs".
+5. **Diagrams** come from a checked subset of chords-db (MIT), vendored into core as data with its licence. No runtime dependency.
+6. **Content rule:** no chart ships with the app, and the app never fetches one from Ultimate Guitar or any other site. Charts are pasted, typed or imported by the player. Test fixtures are written for the tests.
+
+Data model: Item gains `chart?: { source: string; capo?: number; voicings?: Record<string, number>; scrollSpeed?: number; durationSeconds?: number }`. No new table.
+
+### CHD-1 Paste a chord chart
+
+As Dylan, I want to paste a chord chart into a song, so that the chords and words I play from live with the song.
+
+**Acceptance criteria**
+- Given a song in the editor, then a Chart tab has a text box and a live preview beside it.
+- Given I paste chords-over-words text (chord lines above lyric lines, `[Verse]`-style labels, `Capo 2` lines), then it is converted to ChordPro: each chord sits before the syllable it was written above, labels become sections, and a capo line becomes `{capo:}`. Chord-only lines stay chord lines.
+- Given I paste or type ChordPro, then it is kept as it is.
+- The chart supports `{title}`, `{artist}`, `{key}`, `{capo}`, `{tempo}`, `{duration}`, `{comment}`, `{start_of_verse}`/`{end_of_verse}`, `{start_of_chorus}`/`{end_of_chorus}`, `{start_of_bridge}`/`{end_of_bridge}`, `{chorus}` and inline `[Chord]`. Unknown directives are kept and ignored. A line that can't be parsed shows "Line 12: …" in the preview, like alphaTex errors.
+- Saved as `chart` on the item. An item without a chart loads as before. Backup export and import (FND-6) include it.
+- Library rows show a "Chart" marker for songs with a chart.
+- No chart text ships with the app, and the app makes no network request to fetch one.
+
+**Tests**
+- Unit: `chords over words converts to inline chordpro`
+- Unit: `section labels and capo lines become directives`
+- Unit: `parse chart gives sections, lines, chords and words`
+- Unit: `unknown directives are kept and ignored`
+- Component: `pasting a chart shows a live preview`
+- Component: `a parse error names its line`
+
+### CHD-2 Play from the chart in a session
+
+As Dylan, I want a song's chart on the session screen, readable from the music stand, so that I can play the song without another device.
+
+**Acceptance criteria**
+- Given a song with a chart in a session, then the chart opens in the score area: chords 28 px bold above their syllables, lyrics 28 px, section labels 22 px; nothing under 22 px. Two columns at 1440×900, one at 1024×768.
+- Given a song with both a chart and a score, then the chart shows first, and S and C switch between Score and Chart.
+- Given a long chart, then ↑/↓ and the pedal's page keys turn one page of the chart inside its area. The page and the other three zones never move.
+- Given `{chorus}`, then the chorus label and its chords show, not the lyrics again.
+- "−" and "+" zoom 75 to 150%, remembered on this device.
+- The design bible gains the chart layout and its keys.
+
+**Tests**
+- Component: `a song with a chart shows it in the score area`
+- Component: `S and C switch between score and chart`
+- E2E: `a long chart pages to its end without scrolling the page` (1440×900 and 1024×768, with a fixture chart written for the test)
+
+### CHD-3 Transpose and capo
+
+As Dylan, I want the chart in the key I'm playing, so that I can rotate keys or move a song to suit my voice.
+
+**Acceptance criteria**
+- Given a chart with `{key: G}` and the item's current key A, then every chord shows a whole step up, spelled for A (`D/F#` → `E/G#`, `Cadd9` → `Dadd9`).
+- Given a flat key, then chords use flats (`B♭`, never `A♯`); stored ASCII, shown with ♯/♭ (LIB-6).
+- Given no `{key}`, then the first chord's root is the chart's key.
+- Given a capo, then the chart shows the shapes fingered and one line says "Capo 2 · shapes in G, sounds in A".
+- Given key rotation (GEN-7), then the next session's chart is in the next key with no extra rule.
+- Transposition lives in core (`transposeChord`, `transposeChart`), pure and deterministic.
+
+**Tests**
+- Unit: `transposes roots and bass notes and keeps suffixes`
+- Unit: `spells chords for the target key`
+- Unit: `capo shows shapes below the sounding key`
+- Component: `a rotating song shows its chart in the next key`
+
+### CHD-4 Chord diagrams
+
+As Dylan, I want a diagram for each chord in the song, so that I can check a shape without looking it up.
+
+**Acceptance criteria**
+- Given a chart, then a strip of diagrams for every chord used (after transpose and capo), in order of first use, sits at the top of the chart. D hides or shows it, remembered on this device.
+- Diagrams come from a checked subset of chords-db (MIT), vendored into core as data with its licence: major, minor, 7, maj7, m7, sus2, sus4, add9, dim, aug and m7♭5, up to two voicings each. A slash chord uses its chord's diagram with the bass note named under it.
+- Tapping a diagram cycles its voicings; the choice is remembered on the item.
+- A chord with no data shows its name and "No diagram".
+- Drawn as our own SVG with theme tokens, readable from 1.5 m.
+
+**Tests**
+- Unit: `every vendored voicing plays the chord's notes`
+- Unit: `chord names map to diagram data, including flats and slash chords`
+- Component: `the diagram strip lists each chord once in order`
+- Component: `tapping a diagram cycles and remembers its voicing`
+
+### CHD-5 Autoscroll
+
+As Dylan, I want the chart to scroll on its own when I play a song through, so that I can keep both hands on the guitar.
+
+**Acceptance criteria**
+- Given a chart open in a session, then A starts and stops autoscroll. It is off when the item opens.
+- Speed comes from the chart's `{duration}`, else the duration typed in the editor, else 3:30; "," and "." step it slower or faster, remembered on the item.
+- Only the chart area moves; the page and the other three zones never do. Logging, pausing or moving on stops it. With reduced motion it steps a page at a time instead of gliding.
+- The design bible's motion rule gains this one exception.
+
+**Tests**
+- Unit: `scroll speed comes from the duration and the chart height`
+- Component: `A starts and stops autoscroll`
+- Component: `logging stops autoscroll`
+
+### CHD-6 Import chart files
+
+As Dylan, I want to import ChordPro files in bulk, so that charts I already keep come in at once.
+
+**Acceptance criteria**
+- Given the Library's Import scores (NOT-5), then `.cho`, `.chopro`, `.chordpro` and `.txt` files are accepted too. Each becomes a Learning song named from `{title}` (else the file name), with its chart, key and tempo when present. A `.txt` file is read as chords over words.
+
+**Tests**
+- Component: `importing chordpro files creates songs with charts`
+
 ## Later: Account and sync
 
 Needs Dylan's go-ahead before work starts, because it adds a hosted Supabase project. The stories are outlined here and get named tests when they are planned.
