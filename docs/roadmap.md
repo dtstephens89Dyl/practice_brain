@@ -16,6 +16,7 @@ Every story, with acceptance criteria and named tests, is in [user-stories-next.
 | **0.4 Smarter sessions** | A generator that knows keys, due dates and filters | GEN-7, GEN-8, NOT-9, GEN-9, GEN-10 | Feedback 7, 11; research D |
 | **0.5 See real progress** | Clean tempo, total time, and a Progress tab | SES-12, PRG-5, PRG-6, PRG-7, PRG-8, PRG-9 | Feedback 2, 4; research C |
 | **0.6 Problem spots** | Turn the bars that go wrong into their own items | NOT-6, NOT-7, NOT-8 | Research B |
+| **Added: PDF scores** | Sheet music that only exists as a PDF, on the stand | NOT-10 | Dylan's request, 2026-12-01 |
 | **Later: Account and sync** | Sign in, and the same library on every device | ACC-1, ACC-2, ACC-3 | Feedback 3 |
 
 ### Why this order
@@ -25,7 +26,8 @@ Every story, with acceptance criteria and named tests, is in [user-stories-next.
 3. **0.4 groups every generator change** (key cycling, review dates, Mix mode, filters), so `architecture.md`'s generator spec and its tests are reworked together rather than four times.
 4. **0.5 comes after 0.4** because clean tempo and the Progress tab read the logging rules that 0.3 and 0.4 change (warm-up entries, tension, review dates).
 5. **0.6 is the biggest piece of notation work** (bar selection and looping in alphaTab). It comes last, so it lands on a stable data model.
-6. **Account and sync** waits for a go-ahead: it adds Supabase, which is in the approved stack as "later", and a hosted service with its own account. FND-6 covers the fear of losing data in the meantime.
+6. **NOT-10 (PDF scores)** was asked for after 0.6 and built on its own while other work was paused. It adds pdf.js (`pdfjs-dist`) next to alphaTab, and nothing else depends on it.
+7. **Account and sync** waits for a go-ahead: it adds Supabase, which is in the approved stack as "later", and a hosted service with its own account. FND-6 covers the fear of losing data in the meantime.
 
 ## How the feedback maps to stories
 
@@ -68,3 +70,4 @@ All of these stay inside the existing tables. Each lands in `architecture.md` wi
 | SessionEntry | `focus?`, `warmUp?`, `tension?`, `peeked?` | SES-9, GEN-6, SES-11 |
 | Session | `reflection?: { better?: string; next?: string }` | SES-10 |
 | Session | `mode` gains `'mix'`; `filters?: { genres, tags, keys }` | GEN-9, GEN-10 |
+| Item | `score` gains `{ kind: 'pdf', fileId, fileName }`; `scoreFiles.format` gains `'pdf'` | NOT-10 |

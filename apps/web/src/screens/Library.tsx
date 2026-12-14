@@ -1,10 +1,10 @@
 import {
-  SCORE_FILE_ACCEPT,
   SCORE_FILE_MESSAGES,
+  SCORE_IMPORT_ACCEPT,
   browseLibrary,
   importSummary,
   importedSong,
-  validateScoreFile,
+  validateImportFile,
   type SkippedFile,
   daysSincePlayed,
   isDue,
@@ -30,6 +30,11 @@ import { ItemEditor, type ScoreUpload } from './ItemEditor';
 import { readScoreInfo } from '../notation/readScore';
 import { itemMeta } from './labels';
 import { TempoHistory } from '../components/TempoHistory';
+
+/** The stored file a score links to (Guitar Pro / MusicXML, or a PDF), if any. */
+function storedFileId(score: ScoreRef | undefined): string | undefined {
+  return score?.kind === 'file' || score?.kind === 'pdf' ? score.fileId : undefined;
+}
 
 type Mode = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; item: Item };
 
@@ -109,6 +114,9 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
   async function storeFile(itemId: string, upload: ScoreUpload): Promise<ScoreRef> {
     const { track, ...file } = upload;
     const stored = await repositories.scoreFiles.create({ ...file, itemId });
+    // NOT-10: a PDF has no tracks and no format choice; alphaTab never reads it.
+    if (stored.format === 'pdf')
+      return { kind: 'pdf', fileId: stored.id, fileName: stored.fileName };
     return {
       kind: 'file',
       fileId: stored.id,
@@ -137,7 +145,8 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     let imported = 0;
     const skipped: SkippedFile[] = [];
     for (const file of files) {
-      const checked = validateScoreFile(file);
+      // NOT-5 still skips PDFs: they have no title or tempo to read.
+      const checked = validateImportFile(file);
       if ('error' in checked) {
         skipped.push({ fileName: file.name, reason: checked.error });
         continue;
@@ -197,15 +206,10 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
     const old = original.score;
     // NOT-6: spots share their parent's file, so it stays while any item links to it.
     const shared = (fileId: string) =>
-      (items ?? []).some(
-        (i) => i.id !== original.id && i.score?.kind === 'file' && i.score.fileId === fileId,
-      );
-    if (
-      old?.kind === 'file' &&
-      (score?.kind !== 'file' || score.fileId !== old.fileId) &&
-      !shared(old.fileId)
-    ) {
-      await repositories.scoreFiles.delete(old.fileId);
+      (items ?? []).some((i) => i.id !== original.id && storedFileId(i.score) === fileId);
+    const oldId = storedFileId(old);
+    if (oldId !== undefined && storedFileId(score) !== oldId && !shared(oldId)) {
+      await repositories.scoreFiles.delete(oldId);
     }
     reload();
     setMode({ kind: 'list' });
@@ -298,7 +302,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
               type="file"
               className="visually-hidden"
               multiple
-              accept={SCORE_FILE_ACCEPT}
+              accept={SCORE_IMPORT_ACCEPT}
               disabled={importing}
               onChange={(e) => void importScores(e)}
             />

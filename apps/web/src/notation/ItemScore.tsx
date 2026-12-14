@@ -2,10 +2,15 @@ import type { ScoreRef } from '@practice-brain/core';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { useServices } from '../app/AppContext';
 import { LazyScoreView } from './LazyScoreView';
+import { PdfView } from './PdfView';
 import type { ScoreSource } from './ScoreView';
 import { generatedSource } from './generatedSource';
 
-/** Shows an item's saved score: typed alphaTex, a generated scale, or an attached file loaded from storage. */
+/**
+ * Shows an item's saved score: typed alphaTex, a generated scale, or an
+ * attached file loaded from storage (Guitar Pro / MusicXML through alphaTab,
+ * or a PDF's pages, NOT-10). A PDF ignores playback, bars and tracks.
+ */
 export function ItemScore({
   score,
   label,
@@ -27,7 +32,8 @@ export function ItemScore({
   bars?: ComponentProps<typeof LazyScoreView>['bars'];
 }) {
   const { repositories } = useServices();
-  const fileId = score.kind === 'file' ? score.fileId : undefined;
+  const stored = score.kind === 'file' || score.kind === 'pdf';
+  const fileId = stored ? score.fileId : undefined;
   const [loaded, setLoaded] = useState<{ id: string; data: Uint8Array | null }>();
 
   useEffect(() => {
@@ -49,13 +55,18 @@ export function ItemScore({
 
   const controlsRow =
     controls === undefined ? null : <div className="score__controls">{controls}</div>;
-  if (score.kind === 'file' && loaded?.id === score.fileId && loaded.data === null) {
+  if (stored && loaded?.id === score.fileId && loaded.data === null) {
     return (
       <div className="score">
         {controlsRow}
         <p className="score__error">That file is no longer stored.</p>
       </div>
     );
+  }
+  if (score.kind === 'pdf') {
+    if (loaded?.id !== score.fileId || loaded.data === null)
+      return <div className="score">{controlsRow}</div>;
+    return <PdfView data={loaded.data} label={label} controls={controls} />;
   }
   if (source === undefined) return <div className="score">{controlsRow}</div>;
   return (

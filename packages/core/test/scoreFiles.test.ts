@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   SCORE_FILE_ACCEPT,
   SCORE_FILE_MAX_BYTES,
+  SCORE_IMPORT_ACCEPT,
   scoreFormat,
+  validateImportFile,
   validateScoreFile,
 } from "../src/scoreFiles";
 
 describe("score files", () => {
   it("rejects unsupported file types and files over 10 MB", () => {
-    expect(validateScoreFile({ name: "lick.pdf", size: 100 })).toEqual({
+    expect(validateScoreFile({ name: "lick.png", size: 100 })).toEqual({
       error: "That file type isn't supported",
     });
     expect(validateScoreFile({ name: "no-extension", size: 100 })).toEqual({
@@ -80,5 +82,35 @@ describe("score import (NOT-5)", () => {
     ).toBe(
       "Imported 4 songs. Skipped 1: notes.pdf (That file type isn't supported).",
     );
+  });
+
+  it("accepts a pdf up to 10 MB and refuses larger files", () => {
+    expect(validateScoreFile({ name: "Etude.PDF", size: 100 })).toEqual({
+      format: "pdf",
+    });
+    expect(
+      validateScoreFile({ name: "etude.pdf", size: SCORE_FILE_MAX_BYTES }),
+    ).toEqual({ format: "pdf" });
+    expect(
+      validateScoreFile({ name: "etude.pdf", size: SCORE_FILE_MAX_BYTES + 1 }),
+    ).toEqual({ error: "That file is over 10 MB" });
+    expect(validateScoreFile({ name: "etude.docx", size: 100 })).toEqual({
+      error: "That file type isn't supported",
+    });
+    const accept = SCORE_FILE_ACCEPT.split(",");
+    expect(accept).toContain(".pdf");
+    expect(accept).toContain("application/pdf");
+    // alphaTab can't read a PDF: its format is not a ScoreFormat.
+    expect(scoreFormat("etude.pdf")).toBeUndefined();
+  });
+
+  it("import scores still skips pdfs", () => {
+    expect(validateImportFile({ name: "notes.pdf", size: 100 })).toEqual({
+      error: "That file type isn't supported",
+    });
+    expect(validateImportFile({ name: "song.gp", size: 100 })).toEqual({
+      format: "gp",
+    });
+    expect(SCORE_IMPORT_ACCEPT.split(",")).not.toContain(".pdf");
   });
 });
