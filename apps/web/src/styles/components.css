@@ -923,3 +923,32 @@
 .editor__spot-row .field input {
   width: 7rem;
 }
+
+/*
+ * NOT-10: a PDF score. Its pages stack in the score's own scroll area, drawn
+ * to the area's width; zoomed past 100% they scroll sideways there too.
+ */
+.score--pdf {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.score__viewport--pdf {
+  overflow-x: auto;
+}
+
+.score__pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.score__page {
+  display: block;
+  /* An outline, not a border, so a page is exactly the area's width. */
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+}
+
+.score__note {
+  color: var(--ink-soft);
+}

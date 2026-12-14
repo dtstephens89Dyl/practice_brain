@@ -30,27 +30,31 @@ import {
   type PositionSystem,
   type Tonality,
   type ScaleId,
-  type ScoreFormat,
+  type ScoreFileFormat,
   type ScoreRef,
   type SpotBars,
   validateScoreFile,
+  SCORE_FILE_MESSAGES,
 } from '@practice-brain/core';
 import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ChipPicker } from '../components/ChipPicker';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
+import { PdfView } from '../notation/PdfView';
+import { canOpenPdf } from '../notation/pdf';
 import { generatedSource } from '../notation/generatedSource';
 import { TONALITY_LABELS, TYPE_LABELS } from './labels';
 
 /** A score file chosen in the editor, not yet stored. */
 export interface ScoreUpload {
   fileName: string;
-  format: ScoreFormat;
+  format: ScoreFileFormat;
   data: Uint8Array;
   track?: number;
 }
 
-type FileRef = Extract<ScoreRef, { kind: 'file' }>;
+/** A stored file: one alphaTab reads, or a PDF (NOT-10). */
+type FileRef = Extract<ScoreRef, { kind: 'file' | 'pdf' }>;
 
 /** The file on the Score tab: one already stored, or one just chosen. */
 type AttachedFile = { kind: 'stored'; ref: FileRef } | { kind: 'upload'; upload: ScoreUpload };
@@ -192,13 +196,15 @@ function toScore(v: FormValues, file?: AttachedFile): ScoreRef | undefined {
 }
 
 function initialFile(item?: Partial<NewItem>): AttachedFile | undefined {
-  return item?.score?.kind === 'file' ? { kind: 'stored', ref: item.score } : undefined;
+  return item?.score?.kind === 'file' || item?.score?.kind === 'pdf'
+    ? { kind: 'stored', ref: item.score }
+    : undefined;
 }
 
 function withTrack(file: AttachedFile, track: number): AttachedFile {
-  return file.kind === 'stored'
-    ? { kind: 'stored', ref: { ...file.ref, track } }
-    : { kind: 'upload', upload: { ...file.upload, track } };
+  if (file.kind === 'upload') return { kind: 'upload', upload: { ...file.upload, track } };
+  if (file.ref.kind === 'pdf') return file;
+  return { kind: 'stored', ref: { ...file.ref, track } };
 }
 
 function fileName(file: AttachedFile): string {
@@ -206,7 +212,8 @@ function fileName(file: AttachedFile): string {
 }
 
 function fileTrack(file: AttachedFile): number {
-  return (file.kind === 'stored' ? file.ref.track : file.upload.track) ?? 0;
+  if (file.kind === 'stored') return file.ref.kind === 'file' ? (file.ref.track ?? 0) : 0;
+  return file.upload.track ?? 0;
 }
 
 type EditorTab = 'details' | 'score';
@@ -301,6 +308,11 @@ export function ItemEditor({
       return;
     }
     const data = new Uint8Array(await chosen.arrayBuffer());
+    // NOT-10: a PDF is only kept when pdf.js can open it.
+    if (checked.format === 'pdf' && !(await canOpenPdf(data))) {
+      setFileError(SCORE_FILE_MESSAGES.pdf);
+      return;
+    }
     setFileError(undefined);
     setTracks([]);
     setFile({ kind: 'upload', upload: { fileName: chosen.name, format: checked.format, data } });
@@ -732,6 +744,8 @@ export function ItemEditor({
                 onTracks={onTracks}
                 {...spotProps}
               />
+            ) : file.upload.format === 'pdf' ? (
+              <PdfView data={file.upload.data} label="Score preview" />
             ) : (
               <LazyScoreView
                 source={{ kind: 'bytes', data: file.upload.data, track: file.upload.track }}
@@ -831,7 +845,10 @@ export function ItemEditor({
                   {fileError}
                 </p>
               )}
-              <p className="editor__hint">Guitar Pro (.gp, .gpx, .gp3, .gp4, .gp5) or MusicXML (.musicxml, .xml, .mxl), up to 10 MB.</p>
+              <p className="editor__hint">
+                Guitar Pro (.gp, .gpx, .gp3, .gp4, .gp5), MusicXML (.musicxml, .xml, .mxl) or PDF,
+                up to 10 MB.
+              </p>
             </div>
             <div className="field">
               <label htmlFor={`${id}-tex`}>alphaTex</label>
