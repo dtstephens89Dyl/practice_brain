@@ -146,7 +146,7 @@ describe('parse chart', () => {
           },
         ],
       },
-      { kind: 'plain', lines: [{ kind: 'chorus-ref', label: 'Chorus' }] },
+      { kind: 'plain', lines: [{ kind: 'chorus-ref', label: 'Chorus', chords: ['C', 'D'] }] },
     ]);
   });
 
@@ -203,5 +203,16 @@ describe('chord display', () => {
     expect(formatChord('Bb/F#')).toBe('B♭/F♯');
     expect(formatChord('F#m7b5')).toBe('F♯m7b5');
     expect(formatChord('Am')).toBe('Am');
+  });
+});
+
+describe('chorus again (CHD-2)', () => {
+  it('a repeated chorus names its chords, not its words', () => {
+    const chart = parseChart('{chorus}\n{soc: Refrain}\n[Am]Sing [F]slow\n{eoc}\n{chorus}');
+    const refs = chart.sections.flatMap((s) => s.lines).filter((l) => l.kind === 'chorus-ref');
+    expect(refs).toEqual([
+      { kind: 'chorus-ref', label: 'Chorus', chords: [] },
+      { kind: 'chorus-ref', label: 'Refrain', chords: ['Am', 'F'] },
+    ]);
   });
 });

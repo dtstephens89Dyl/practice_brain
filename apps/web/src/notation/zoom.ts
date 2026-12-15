@@ -4,19 +4,22 @@ export type ScoreZoom = (typeof SCORE_ZOOMS)[number];
 
 export const SCORE_ZOOM_KEY = 'practice-brain:score-zoom';
 
+/** CHD-2: a chord chart's zoom is remembered apart from the score's. */
+export const CHART_ZOOM_KEY = 'practice-brain:chart-zoom';
+
 /** The zoom saved on this device, or 100%. */
-export function readZoom(): ScoreZoom {
+export function readZoom(key: string = SCORE_ZOOM_KEY): ScoreZoom {
   try {
-    const saved = Number(localStorage.getItem(SCORE_ZOOM_KEY));
+    const saved = Number(localStorage.getItem(key));
     return (SCORE_ZOOMS as readonly number[]).includes(saved) ? (saved as ScoreZoom) : 100;
   } catch {
     return 100;
   }
 }
 
-export function writeZoom(zoom: ScoreZoom): void {
+export function writeZoom(zoom: ScoreZoom, key: string = SCORE_ZOOM_KEY): void {
   try {
-    localStorage.setItem(SCORE_ZOOM_KEY, String(zoom));
+    localStorage.setItem(key, String(zoom));
   } catch {
     // Private mode or blocked storage: the zoom just isn't remembered.
   }

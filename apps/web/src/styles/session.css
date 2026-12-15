@@ -410,3 +410,89 @@
 .session__sheet--score .session__key {
   font-size: 22px;
 }
+
+/* CHD-2: the Chart and Score keys, side by side while both are closed. */
+.session__toggles {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/*
+ * CHD-2: a chord chart at stand size. Columns flow into pages to the right;
+ * the area is turned a page at a time (↑ / ↓), so it never scrolls by itself
+ * and the page never scrolls at all.
+ */
+.chart-session {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.chart__viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* As many columns as fit a full lyric line at stand size: one on a laptop, two on a wide screen. */
+  columns: 480px;
+  column-gap: var(--space-7);
+  column-fill: auto;
+}
+
+/* The item's name is already at the top of the sheet. */
+.chart__viewport .chart__title {
+  display: none;
+}
+
+/* A line wider than its column wraps between chords, and a long phrase wraps inside. */
+.chart__viewport .chart__seg {
+  max-width: 100%;
+}
+
+.chart__viewport .chart__words {
+  white-space: pre-wrap;
+}
+
+.chart__viewport .chart {
+  display: block;
+  /* Medium or heavier on the session screen (design bible). */
+  font-weight: 500;
+  font-size: max(22px, calc(28px * var(--chart-zoom, 1)));
+  line-height: 1.25;
+}
+
+.chart__viewport .chart__section {
+  margin-bottom: var(--space-4);
+}
+
+.chart__viewport .chart__label,
+.chart__viewport .chart__comment {
+  font-size: 22px;
+  font-weight: 500;
+  break-after: avoid;
+}
+
+.chart__viewport .chart__line,
+.chart__viewport .chart__blank {
+  break-inside: avoid;
+}
+
+.chart__pages {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chart__page {
+  font: 500 22px/1 var(--font-interface);
+  color: var(--ink-soft);
+}
+
+.chart__viewport .chart__line--chords {
+  column-gap: var(--space-4);
+}
+
+.chart__viewport .chart__repeat {
+  font-weight: 500;
+}
