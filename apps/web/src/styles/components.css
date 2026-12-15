@@ -1039,3 +1039,9 @@
 .chart__repeat {
   font-weight: 400;
 }
+
+/* CHD-3: "Capo 2 · shapes in G, sounds in A". */
+.chart__capo {
+  margin: 0;
+  color: var(--ink-soft);
+}

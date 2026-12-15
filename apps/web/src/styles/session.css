@@ -496,3 +496,8 @@
 .chart__viewport .chart__repeat {
   font-weight: 500;
 }
+
+.chart__viewport .chart__capo {
+  font-size: 22px;
+  margin-bottom: var(--space-3);
+}

@@ -22,6 +22,9 @@ async function open({ score = false } = {}) {
   await seeded.services.repositories.items.update(seeded.itemIds[0] ?? '', {
     type: 'song',
     tonality: 'major',
+    // Played in the key the chart is written in (G, its first chord).
+    keys: ['G'],
+    currentKey: 'G',
     chart: { source: CHART },
     ...(score ? { score: { kind: 'alphatex' as const, source: '5.3 7.3 8.3' } } : {}),
   });

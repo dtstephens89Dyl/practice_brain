@@ -36,6 +36,7 @@ import {
   validateScoreFile,
   SCORE_FILE_MESSAGES,
   toChordPro,
+  type ItemChart,
 } from '@practice-brain/core';
 import {
   useCallback,
@@ -97,6 +98,8 @@ interface FormValues {
   rotateKeys: boolean;
   /** Songs only: the chord chart as ChordPro (CHD-1). */
   chartSource: string;
+  /** CHD-3: capo fret as typed; '' = as the chart says. */
+  chartCapo: string;
 }
 
 const EMPTY: FormValues = {
@@ -119,6 +122,7 @@ const EMPTY: FormValues = {
   fromMemory: false,
   rotateKeys: true,
   chartSource: '',
+  chartCapo: '',
 };
 
 /** The generator's key: the item's current or first key when it is one, else A. */
@@ -145,6 +149,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     fromMemory: item.fromMemory === true,
     rotateKeys: rotatesKeys({ type: item.type ?? 'scale', rotateKeys: item.rotateKeys }),
     chartSource: item.chart?.source ?? '',
+    chartCapo: item.chart?.capo?.toString() ?? '',
     ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
       ? {
           scale: item.score.scale,
@@ -178,13 +183,18 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
     score: toScore(v, file),
-    chart:
-      v.type === 'song' && v.chartSource.trim() !== ''
-        ? { ...base?.chart, source: v.chartSource }
-        : undefined,
+    chart: v.type === 'song' && v.chartSource.trim() !== '' ? toChart(v, base) : undefined,
     rotateKeys: v.rotateKeys,
     fromMemory: v.fromMemory && (file !== undefined || toScore(v) !== undefined) ? true : undefined,
   };
+}
+
+/** The chart as saved: its text and, when one is picked, the capo (CHD-3). */
+function toChart(v: FormValues, base?: NewItem): ItemChart {
+  const chart: ItemChart = { ...base?.chart, source: v.chartSource };
+  if (v.chartCapo === '') delete chart.capo;
+  else chart.capo = Number(v.chartCapo);
+  return chart;
 }
 
 function parsePosition(value: string): { system: PositionSystem; position: number } {
@@ -234,6 +244,9 @@ function fileTrack(file: AttachedFile): number {
 }
 
 type EditorTab = 'details' | 'score' | 'chart';
+
+/** CHD-3: capo frets offered on the Chart tab. */
+const CAPO_FRETS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const TAB_LABELS: Record<EditorTab, string> = { details: 'Details', score: 'Score', chart: 'Chart' };
 
@@ -925,11 +938,29 @@ export function ItemEditor({
               <p className="editor__hint">
                 Paste chords over words, or type ChordPro. Pasted charts are converted to ChordPro.
               </p>
+              <label htmlFor={`${id}-capo`}>Capo</label>
+              <select
+                id={`${id}-capo`}
+                value={values.chartCapo}
+                onChange={(e) => set('chartCapo', e.target.value)}
+              >
+                <option value="">As the chart says</option>
+                <option value="0">No capo</option>
+                {CAPO_FRETS.map((fret) => (
+                  <option key={fret} value={String(fret)}>
+                    Fret {fret}
+                  </option>
+                ))}
+              </select>
             </div>
             {values.chartSource.trim() === '' ? (
               <p className="editor__hint">Paste a chart to see it here.</p>
             ) : (
-              <ChartView source={values.chartSource} label="Chart preview" />
+              <ChartView
+                source={values.chartSource}
+                label="Chart preview"
+                play={{ capo: values.chartCapo === '' ? undefined : Number(values.chartCapo) }}
+              />
             )}
           </div>
         )}

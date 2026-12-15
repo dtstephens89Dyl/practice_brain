@@ -1,4 +1,4 @@
-import { chartErrorText, formatChord, parseChart, type ChartLine } from '@practice-brain/core';
+import { capoLine, chartErrorText, formatChord, viewChart, type ChartLine } from '@practice-brain/core';
 import { useMemo } from 'react';
 
 /** Only spaces, bar lines, repeats (x2) or N.C. */
@@ -68,8 +68,26 @@ function Line({ line }: { line: ChartLine }) {
  * and chords above the words. A line that can't be read is named, like alphaTex
  * errors; the rest still draws.
  */
-export function ChartView({ source, label }: { source: string; label: string }) {
-  const chart = useMemo(() => parseChart(source), [source]);
+export function ChartView({
+  source,
+  label,
+  play = {},
+}: {
+  source: string;
+  label: string;
+  /**
+   * CHD-3: the key that should sound, the capo and the tonality; the chords
+   * show the shapes to finger. Without a key the chart shows as written.
+   */
+  play?: { key?: string; capo?: number; tonality?: 'major' | 'minor' };
+}) {
+  const { key, capo, tonality } = play;
+  const view = useMemo(
+    () => viewChart(source, { key, capo, tonality }),
+    [source, key, capo, tonality],
+  );
+  const { chart } = view;
+  const capoText = capoLine(view);
   const [error] = chart.errors;
   const { title, artist } = chart.meta;
   return (
@@ -85,6 +103,7 @@ export function ChartView({ source, label }: { source: string; label: string }) 
           {artist !== undefined && <span className="chart__artist"> · {artist}</span>}
         </p>
       )}
+      {capoText !== undefined && <p className="chart__capo">{capoText}</p>}
       {chart.sections.map((section, i) => (
         <section className="chart__section" key={i}>
           {section.label !== undefined && <p className="chart__label">{section.label}</p>}

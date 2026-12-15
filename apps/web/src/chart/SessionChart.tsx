@@ -34,9 +34,12 @@ export function SessionChart({
   source,
   label,
   controls,
+  play,
 }: {
   source: string;
   label: string;
+  /** CHD-3: the entry's key, the song's capo and tonality. */
+  play?: { key?: string; capo?: number; tonality?: 'major' | 'minor' };
   /** Keys shown first on the chart's row (the Chart and Score toggles). */
   controls?: ReactNode;
 }) {
@@ -110,7 +113,7 @@ export function SessionChart({
         )}
       </div>
       <div className="chart__viewport" ref={area}>
-        <ChartView source={source} label={label} />
+        <ChartView source={source} label={label} play={play} />
       </div>
     </div>
   );
