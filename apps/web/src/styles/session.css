@@ -478,7 +478,17 @@
   break-inside: avoid;
 }
 
-.chart__pages {
+/*
+ * CHD-5: once autoscroll starts, the chart is one tall column that glides
+ * down inside its own area (the one exception to "nothing moves while the
+ * timer runs"). The page and the other zones stay still.
+ */
+.chart__viewport--scroll {
+  columns: auto;
+}
+
+.chart__pages,
+.chart__speed {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);

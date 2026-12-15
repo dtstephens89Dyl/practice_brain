@@ -27,7 +27,7 @@ Every screen decision is checked against these six rules, in this order.
 2. **One glance, one tap.** Between items you look once and hit one key. No menus, no scrolling, nothing to hunt for.
 3. **Notebook first, dashboard second.** The session screen shows at most three KPIs. The rest of the stats live on the wrap-up and library screens.
 4. **Progress is the reward.** Tempo gains and Learning to Known moves are the celebrations. No confetti, badges or points.
-5. **Calm while playing, clear at transitions.** Nothing moves while the timer runs. Colour and motion happen only when time is up or an item changes.
+5. **Calm while playing, clear at transitions.** Nothing moves while the timer runs. Colour and motion happen only when time is up or an item changes. The one exception is a chord chart's autoscroll (CHD-5), which the player starts themselves and which moves only the chart area.
 6. **Your notes matter.** Pencil notes are part of the main design, not tucked behind a menu. Last session's note shows on the item card.
 
 ## Color
@@ -181,6 +181,8 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | − / + | Zoom an open score (notation or PDF) or chord chart |
 | C / S | Open or close the chord chart / the score (CHD-2) |
 | D | Show or hide the chord diagrams on an open chart (CHD-4) |
+| A | Start or stop autoscroll on an open chart (CHD-5) |
+| , / . | Autoscroll slower / faster, 10% a step (CHD-5) |
 
 ### The score on the sheet (NOT-9)
 
@@ -194,6 +196,8 @@ A song with a chord chart opens with it showing, in the same area as a score, wi
 
 The chart flows into as many columns as fit a full lyric line at stand size (one on a laptop sheet, two on a wide screen), and the columns flow into pages to the right. ↑ and ↓ (or a pedal in arrow mode) turn one page; the row says "Page 2 of 5" at 22 px beside the ↑ and ↓ keys. A line never splits across columns or pages. Chord diagrams (CHD-4) open the first page: one per chord in the song, in order of first use, each with its name at 28 px bold above a fretboard grid (open strings as rings, muted ones as crosses, barres as bars, "5fr" at 22 px when it sits up the neck) and a slash chord's bass note named under it at 22 px. A chord with a second voicing has a hairline `--rule` outline and shows the next voicing when tapped. A chord with no shape says "No diagram". Nothing moves until a page is turned, the page itself never scrolls, and Page Down / Page Up keep their session meanings (Done then next, Pause).
 
+Autoscroll (CHD-5) is off when an item opens. "Autoscroll" (A) on the chart's row starts it: the chart becomes one tall column, starting from the line at the top of the page in view, and glides down so its last line comes into view as the song ends (the chart's `{duration}`, else the length typed in the editor, else 3:30). While it runs, the row shows "Speed 100%" at 22 px between ‹ and › keys (, and . from the keyboard, 50–200% in 10% steps, remembered on the song) in place of the page count; ↑ and ↓ still move it a page. Only the chart area moves. Logging, pausing or moving on stops it, and resuming does not restart it. Stopped, the chart stays as one column and ↑ / ↓ move it a page at a time. With reduced motion it turns a whole page at a time, as often as gliding would cover one.
+
 ## Accessibility at a distance
 
 The test for every session-screen change: put the laptop on the stand at 70% brightness, sit 1.5 m back with the guitar, and read the screen in one glance.
@@ -204,7 +208,7 @@ The test for every session-screen change: put the laptop on the stand at 70% bri
 - **Fixed positions:** the action bar order never changes, so your hand learns it.
 - **More than colour:** status, deltas and time-up each also use an icon, word or shape.
 - **Hands-free:** everything in a session works from the keyboard or a page-turner pedal (see the controls table). Focus shows as a 3 px `--pencil` ring.
-- **Motion:** only at transitions, 250 ms or less. With reduced motion turned on, slides become cuts and the time-up pulse becomes a colour change only.
+- **Motion:** only at transitions, 250 ms or less. With reduced motion turned on, slides become cuts and the time-up pulse becomes a colour change only. Exception: chart autoscroll (CHD-5) glides the chart area only, and with reduced motion turns a page at a time instead.
 - **Screen stays on:** ask for a screen wake lock while a session runs, so the laptop doesn't sleep mid-scale.
 - **Sound is optional:** a time-up click is off by default and never the only cue.
 - **Glare:** for evening practice, turn on Dark mode in Settings. Avoid pure white; `--sheet` is slightly warm and matte.

@@ -544,8 +544,9 @@ As Dylan, I want the chart to scroll on its own when I play a song through, so t
 
 **Acceptance criteria**
 - Given a chart open in a session, then A starts and stops autoscroll. It is off when the item opens.
-- Speed comes from the chart's `{duration}`, else the duration typed in the editor, else 3:30; "," and "." step it slower or faster, remembered on the item.
-- Only the chart area moves; the page and the other three zones never do. Logging, pausing or moving on stops it. With reduced motion it steps a page at a time instead of gliding.
+- Given autoscroll starts, then the chart becomes one tall column, from the line at the top of the page in view, and glides so its last line comes into view as the song ends.
+- Speed comes from the chart's `{duration}`, else the song length typed on the editor's Chart tab ("3:30"), else 3:30; "," and "." step it 10% slower or faster (50–200%), remembered on the item. The chart's row shows "Speed 100%" while it runs.
+- Only the chart area moves; the page and the other three zones never do. Logging, pausing or moving on stops it, and resuming doesn't restart it. With reduced motion it steps a page at a time instead of gliding.
 - The design bible's motion rule gains this one exception.
 
 **Tests**

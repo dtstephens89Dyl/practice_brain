@@ -10,13 +10,18 @@ export type UUID = string;
 /** ISO 8601 UTC timestamp, e.g. "2026-11-30T09:15:00.000Z". */
 export type ISODate = string;
 
-export type ItemType = 'scale' | 'song' | 'lick' | 'exercise';
-export type ItemStatus = 'known' | 'learning';
+export type ItemType = "scale" | "song" | "lick" | "exercise";
+export type ItemStatus = "known" | "learning";
 /** Major or minor key centre; songs only (LIB-7). */
-export type Tonality = 'major' | 'minor';
+export type Tonality = "major" | "minor";
 
-export const ITEM_TYPES: readonly ItemType[] = ['scale', 'song', 'lick', 'exercise'];
-export const ITEM_STATUSES: readonly ItemStatus[] = ['known', 'learning'];
+export const ITEM_TYPES: readonly ItemType[] = [
+  "scale",
+  "song",
+  "lick",
+  "exercise",
+];
+export const ITEM_STATUSES: readonly ItemStatus[] = ["known", "learning"];
 
 /** Fields every stored record carries. */
 export interface RecordMeta {
@@ -26,14 +31,21 @@ export interface RecordMeta {
   deletedAt?: ISODate;
 }
 
-export type ScoreFormat = 'gp' | 'gpx' | 'gp3' | 'gp4' | 'gp5' | 'musicxml' | 'mxl';
+export type ScoreFormat =
+  | "gp"
+  | "gpx"
+  | "gp3"
+  | "gp4"
+  | "gp5"
+  | "musicxml"
+  | "mxl";
 /** What a stored score file holds: a format alphaTab reads, or a PDF (NOT-10). */
-export type ScoreFileFormat = ScoreFormat | 'pdf';
+export type ScoreFileFormat = ScoreFormat | "pdf";
 
 export type ScoreRef =
-  | { kind: 'alphatex'; source: string }
+  | { kind: "alphatex"; source: string }
   | {
-      kind: 'file';
+      kind: "file";
       fileId: UUID;
       fileName: string;
       format: ScoreFormat;
@@ -41,14 +53,14 @@ export type ScoreRef =
       track?: number;
     }
   /** NOT-10: a PDF, shown page by page as images. No playback, cursor or transposition. */
-  | { kind: 'pdf'; fileId: UUID; fileName: string }
+  | { kind: "pdf"; fileId: UUID; fileName: string }
   | {
-      kind: 'generated-scale';
+      kind: "generated-scale";
       scale: string;
       key: string;
       position: number;
       /** CAGED (positions 1–5) when absent; '3nps' for three notes per string (1–7). */
-      system?: 'caged' | '3nps';
+      system?: "caged" | "3nps";
     };
 
 /** A song's chord chart (CHD-1): ChordPro text, kept beside any score. */
@@ -59,6 +71,10 @@ export interface ItemChart {
   capo?: number;
   /** CHD-4: the voicing chosen for each chord's diagram, by chord name; unset = the first. */
   voicings?: Record<string, number>;
+  /** CHD-5: autoscroll speed in percent (50–200); unset = 100, ends with the song. */
+  scrollSpeed?: number;
+  /** CHD-5: the song's length as typed in the editor; the chart's `{duration}` wins. */
+  durationSeconds?: number;
 }
 
 /** A problem spot's bars (NOT-6), 1-based and inclusive. */
@@ -113,11 +129,16 @@ export interface Item extends RecordMeta {
 }
 
 /** Mix (GEN-9) has no Known / Learning split: it draws from the whole library. */
-export type SessionMode = 'just-play' | 'practice' | 'challenge' | 'mix';
-export type SessionStatus = 'in-progress' | 'completed' | 'abandoned';
+export type SessionMode = "just-play" | "practice" | "challenge" | "mix";
+export type SessionStatus = "in-progress" | "completed" | "abandoned";
 export type SessionLength = 15 | 30 | 45 | 60;
 
-export const SESSION_MODES: readonly SessionMode[] = ['just-play', 'practice', 'challenge', 'mix'];
+export const SESSION_MODES: readonly SessionMode[] = [
+  "just-play",
+  "practice",
+  "challenge",
+  "mix",
+];
 export const SESSION_LENGTHS: readonly SessionLength[] = [15, 30, 45, 60];
 
 /** Setup's filter rows (GEN-10): genres, technique tags and keys. */
@@ -142,7 +163,7 @@ export interface Session extends RecordMeta {
   filters?: SessionFilters;
 }
 
-export type Outcome = 'nailed' | 'done' | 'struggled' | 'skipped';
+export type Outcome = "nailed" | "done" | "struggled" | "skipped";
 
 export interface SessionEntry extends RecordMeta {
   sessionId: UUID;
@@ -193,4 +214,4 @@ export interface ScoreFile extends RecordMeta {
 export type NewScoreFile = Omit<ScoreFile, Managed>;
 
 export type NewSessionEntry = Omit<SessionEntry, Managed>;
-export type SessionEntryPatch = Partial<Omit<NewSessionEntry, 'sessionId'>>;
+export type SessionEntryPatch = Partial<Omit<NewSessionEntry, "sessionId">>;
