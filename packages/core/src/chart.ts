@@ -17,8 +17,11 @@ export interface ChartSegment {
 export type ChartLine =
   | { kind: 'lyrics'; segments: ChartSegment[] }
   | { kind: 'comment'; text: string }
-  /** `{chorus}`: the chorus is named again, not written out. */
-  | { kind: 'chorus-ref'; label: string }
+  /**
+   * `{chorus}`: the chorus is named again with its chords, not its words
+   * (CHD-2). `chords` are the last chorus's chords in order; empty if none came before.
+   */
+  | { kind: 'chorus-ref'; label: string; chords: string[] }
   | { kind: 'blank' };
 
 export type ChartSectionKind = 'verse' | 'chorus' | 'bridge' | 'plain';
@@ -230,6 +233,15 @@ function readLyrics(line: string): { segments: ChartSegment[]; error?: string } 
   return { segments };
 }
 
+/** A section's chords in order of play. */
+function chordsOf(section: ChartSection | undefined): string[] {
+  const chords: string[] = [];
+  for (const line of section?.lines ?? [])
+    if (line.kind === 'lyrics')
+      for (const s of line.segments) if (s.chord !== undefined) chords.push(s.chord);
+  return chords;
+}
+
 /** Parses ChordPro into metadata and sections of lines. Never throws. */
 export function parseChart(source: string): ParsedChart {
   const meta: ChartMeta = {};
@@ -238,6 +250,7 @@ export function parseChart(source: string): ParsedChart {
   const errors: ChartError[] = [];
   let current: ChartSection | undefined;
   let lastChorus = SECTION_LABELS.chorus as string;
+  let lastChorusSection: ChartSection | undefined;
 
   const add = (line: ChartLine) => {
     if (current === undefined) {
@@ -269,7 +282,10 @@ export function parseChart(source: string): ParsedChart {
           const kind = section[2] as Label['kind'];
           if (section[1] === 'start') {
             current = { kind, label: value || SECTION_LABELS[kind], lines: [] };
-            if (kind === 'chorus') lastChorus = current.label ?? lastChorus;
+            if (kind === 'chorus') {
+              lastChorus = current.label ?? lastChorus;
+              lastChorusSection = current;
+            }
             sections.push(current);
           } else if (current?.kind === kind) {
             current = undefined;
@@ -305,7 +321,11 @@ export function parseChart(source: string): ParsedChart {
             return add({ kind: 'comment', text: value });
           case 'chorus':
             current = undefined;
-            add({ kind: 'chorus-ref', label: value || lastChorus });
+            add({
+              kind: 'chorus-ref',
+              label: value || lastChorus,
+              chords: chordsOf(lastChorusSection),
+            });
             current = undefined;
             return;
           default:

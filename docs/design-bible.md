@@ -177,14 +177,21 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | Page Up or pedal left | Pause |
 | N | Add a pencil note |
 | P | Peek at a from-memory score (shows it for the rest of the item) |
-| ↑ / ↓ | Scroll an open score inside its own area |
-| − / + | Zoom an open score (notation or PDF) |
+| ↑ / ↓ | Scroll an open score inside its own area; turn a page of an open chord chart |
+| − / + | Zoom an open score (notation or PDF) or chord chart |
+| C / S | Open or close the chord chart / the score (CHD-2) |
 
 ### The score on the sheet (NOT-9)
 
 With the score open, the item's lines (chip, name at 48 px, warm-up, focus, key at 22 px) close up into one row at the top of the sheet, tags and pencil-note links step aside until it closes, and the score takes the rest of the sheet. A long score scrolls inside that area only; the page and the other three zones never move. During playback the area follows the cursor. "−" and "+" on the score row zoom 75 / 100 / 125 / 150% (remembered on this device), always drawn to the sheet's width.
 
 A PDF score (NOT-10) sits in the same area: its pages stack one under another at the sheet's width, each with a hairline `--rule` outline. There is no Play key; the score row says "PDF: no playback" in `--ink-soft` at 22 px instead.
+
+### The chord chart on the sheet (CHD-2)
+
+A song with a chord chart opens with it showing, in the same area as a score, with the item's lines closed up as for a score. "Chart" and "Score" keys sit on the chart's row (Score only when the song also has one); C and S switch between them, and pressing the open one's key again closes it. Chords are 28 px bold (700) above the syllable they start on, lyrics 28 px Medium (500), section labels and comments 22 px small caps in `--ink-soft`; zoom (75–150%, remembered on this device apart from the score's) never takes the chords or words below 22 px. The item name stands in for the chart's title. A repeated `{chorus}` shows its label and its chords in a row, not the words again.
+
+The chart flows into as many columns as fit a full lyric line at stand size (one on a laptop sheet, two on a wide screen), and the columns flow into pages to the right. ↑ and ↓ (or a pedal in arrow mode) turn one page; the row says "Page 2 of 5" at 22 px beside the ↑ and ↓ keys. A line never splits across columns or pages. Nothing moves until a page is turned, the page itself never scrolls, and Page Down / Page Up keep their session meanings (Done then next, Pause).
 
 ## Accessibility at a distance
 

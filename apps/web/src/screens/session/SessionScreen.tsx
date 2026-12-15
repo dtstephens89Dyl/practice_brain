@@ -35,6 +35,7 @@ import { useWakeLock } from '../../app/wakeLock';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Sparkline } from '../../components/Sparkline';
 import { ItemScore } from '../../notation/ItemScore';
+import { SessionChart } from '../../chart/SessionChart';
 import { StatusChip } from '../../components/StatusChip';
 import { playClick, readSoundOn } from '../../app/sound';
 import { Timer } from './Timer';
@@ -48,6 +49,9 @@ export const LOG_KEYS: { outcome: Outcome; label: string; shortcut: string }[] =
   { outcome: 'struggled', label: 'Struggled', shortcut: '3' },
   { outcome: 'skipped', label: 'Skip', shortcut: '4' },
 ];
+
+/** What the sheet shows below the item's lines (CHD-2). */
+type SheetView = 'score' | 'chart' | 'none';
 
 /** How far ↑ and ↓ scroll an open score (NOT-9). */
 export const SCORE_SCROLL_PX = 160;
@@ -134,8 +138,11 @@ function RunningSession({
   };
   /** The "End session" confirmation is open. */
   const [confirmEnd, setConfirmEnd] = useState(false);
-  /** The item's score is open on the sheet. */
-  const [scoreOpen, setScoreOpen] = useState(false);
+  /**
+   * What is open on the sheet: the score, the chord chart (CHD-2) or neither.
+   * Unset means the item's default: its chart when it has one, else nothing.
+   */
+  const [shown, setShown] = useState<SheetView>();
   /** When the current entry was logged, so later saves keep that time. */
   const loggedAt = useRef(0);
   /** Entries marked Tension this session, by entry index (GEN-6). */
@@ -214,7 +221,7 @@ function RunningSession({
         setBreakAt('done');
         setSuggestion(undefined);
         setNoteDraft(undefined);
-        setScoreOpen(false);
+        setShown(undefined);
         dispatch({ type: 'next' });
       }
     }, 250);
@@ -285,19 +292,46 @@ function RunningSession({
     item?.score?.kind === 'generated-scale' && entryKey !== undefined && isScaleKey(entryKey)
       ? { ...item.score, key: entryKey }
       : item?.score;
-  /** SES-11: a from-memory item hides its score until Peek. */
-  const hidden = score !== undefined && item?.fromMemory === true && !peeks.has(state.index);
-  /** NOT-9: with the score open, the sheet's other lines make room for it. */
-  const scoreMode = score !== undefined && !hidden && scoreOpen;
-  const scoreToggle = (
-    <button
-      type="button"
-      className="key key--quiet session__score-toggle"
-      aria-pressed={scoreOpen}
-      onClick={() => setScoreOpen((o) => !o)}
-    >
-      Score
-    </button>
+  /** CHD-2: a song's chord chart, if it has one. */
+  const chart = item?.chart?.source;
+  /** SES-11: a from-memory item hides its score (and chart) until Peek. */
+  const hidden =
+    (score !== undefined || chart !== undefined) &&
+    item?.fromMemory === true &&
+    !peeks.has(state.index);
+  /** The chart shows first; S and C switch (CHD-2). */
+  const view: SheetView = hidden ? 'none' : (shown ?? (chart !== undefined ? 'chart' : 'none'));
+  const scoreOpen = view === 'score' && score !== undefined;
+  const chartOpen = view === 'chart' && chart !== undefined;
+  /** NOT-9: with the score or chart open, the sheet's other lines make room for it. */
+  const scoreMode = scoreOpen || chartOpen;
+  function toggleView(next: 'score' | 'chart') {
+    if (hidden || (next === 'score' ? score : chart) === undefined) return;
+    setShown(view === next ? 'none' : next);
+  }
+  const toggles = (
+    <>
+      {chart !== undefined && (
+        <button
+          type="button"
+          className="key key--quiet session__score-toggle"
+          aria-pressed={chartOpen}
+          onClick={() => toggleView('chart')}
+        >
+          Chart
+        </button>
+      )}
+      {score !== undefined && (
+        <button
+          type="button"
+          className="key key--quiet session__score-toggle"
+          aria-pressed={scoreOpen}
+          onClick={() => toggleView('score')}
+        >
+          Score
+        </button>
+      )}
+    </>
   );
 
   function openNote() {
@@ -344,7 +378,7 @@ function RunningSession({
   function peek() {
     if (!hidden || entry === undefined || state.phase === 'wrap-up' || onBreak) return;
     setPeeks((set) => new Set(set).add(state.index));
-    setScoreOpen(true);
+    setShown(chart !== undefined ? 'chart' : 'score');
     track(repositories.sessions.updateEntry(entry.id, { peeked: true }));
   }
 
@@ -379,7 +413,7 @@ function RunningSession({
     if (onBreak) setBreakAt('done');
     setSuggestion(undefined);
     setNoteDraft(undefined);
-    setScoreOpen(false);
+    setShown(undefined);
     dispatch({ type: 'next' });
   }
 
@@ -407,11 +441,17 @@ function RunningSession({
       if (p === 'ready') startItem();
       else if (p === 'up-next') nextItemNow();
       else togglePause();
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && chartOpen) {
+      // CHD-2: ↑ and ↓ turn a page of an open chart.
+      const name = e.key === 'ArrowDown' ? 'Next page' : 'Previous page';
+      document
+        .querySelector<HTMLButtonElement>(`.session__score button[aria-label="${name}"]`)
+        ?.click();
     } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && scoreOpen) {
       // NOT-9: ↑ and ↓ scroll an open score inside its own area.
       const area = document.querySelector('.session__score .score__viewport');
       if (area !== null) area.scrollTop += e.key === 'ArrowDown' ? SCORE_SCROLL_PX : -SCORE_SCROLL_PX;
-    } else if ((e.key === '-' || e.key === '+' || e.key === '=') && scoreOpen) {
+    } else if ((e.key === '-' || e.key === '+' || e.key === '=') && scoreMode) {
       // NOT-10: "−" and "+" press the score row's zoom keys (notation or PDF).
       const name = e.key === '-' ? 'Zoom out' : 'Zoom in';
       document
@@ -436,6 +476,10 @@ function RunningSession({
       openNote();
     } else if (e.key === 'p' || e.key === 'P') {
       peek();
+    } else if (e.key === 'c' || e.key === 'C') {
+      toggleView('chart');
+    } else if (e.key === 's' || e.key === 'S') {
+      toggleView('score');
     } else {
       handled = false;
     }
@@ -634,8 +678,20 @@ function RunningSession({
                 </button>
               </p>
             )}
-            {score !== undefined && !hidden && !scoreOpen && scoreToggle}
-            {score !== undefined && !hidden && scoreOpen && (
+            {!hidden && !scoreMode && (score !== undefined || chart !== undefined) && (
+              <div className="session__toggles">{toggles}</div>
+            )}
+            {chartOpen && (
+              <div className="session__score session__chart">
+                <SessionChart
+                  key={state.index}
+                  source={chart}
+                  label={`Chart for ${item?.name ?? 'this item'}`}
+                  controls={toggles}
+                />
+              </div>
+            )}
+            {scoreOpen && (
               <div className="session__score">
                 <ItemScore
                   key={state.index}
@@ -644,7 +700,7 @@ function RunningSession({
                   // Plays only when asked, at the current (nudged) tempo; logging stops it.
                   playback={{ tempo, allowed: state.phase !== 'logging' }}
                   // The toggle stays where it was, on one row with Play.
-                  controls={scoreToggle}
+                  controls={toggles}
                   // NOT-7: a spot shows and loops only its bars.
                   bars={item?.bars}
                 />

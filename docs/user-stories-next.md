@@ -491,9 +491,9 @@ As Dylan, I want to paste a chord chart into a song, so that the chords and word
 As Dylan, I want a song's chart on the session screen, readable from the music stand, so that I can play the song without another device.
 
 **Acceptance criteria**
-- Given a song with a chart in a session, then the chart opens in the score area: chords 28 px bold above their syllables, lyrics 28 px, section labels 22 px; nothing under 22 px. Two columns at 1440×900, one at 1024×768.
+- Given a song with a chart in a session, then the chart opens in the score area: chords 28 px bold above their syllables, lyrics 28 px, section labels 22 px; nothing under 22 px. It flows into as many columns as fit a full lyric line at that size (one on a laptop's sheet at 1440×900 and 1024×768, two on a wider screen).
 - Given a song with both a chart and a score, then the chart shows first, and S and C switch between Score and Chart.
-- Given a long chart, then ↑/↓ and the pedal's page keys turn one page of the chart inside its area. The page and the other three zones never move.
+- Given a long chart, then ↑/↓ (a pedal in arrow mode) turn one page of the chart inside its area. Page Down / Page Up keep their session meanings. The page and the other three zones never move.
 - Given `{chorus}`, then the chorus label and its chords show, not the lyrics again.
 - "−" and "+" zoom 75 to 150%, remembered on this device.
 - The design bible gains the chart layout and its keys.

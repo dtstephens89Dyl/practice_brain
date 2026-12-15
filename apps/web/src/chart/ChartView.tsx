@@ -12,7 +12,21 @@ function Line({ line }: { line: ChartLine }) {
     case 'comment':
       return <p className="chart__comment">{line.text}</p>;
     case 'chorus-ref':
-      return <p className="chart__label">{line.label}</p>;
+      // CHD-2: a repeated chorus shows its chords, not its words again.
+      return (
+        <>
+          <p className="chart__label">{line.label}</p>
+          {line.chords.length > 0 && (
+            <p className="chart__line chart__line--chords">
+              {line.chords.map((chord, i) => (
+                <span className="chart__chord" key={i}>
+                  {formatChord(chord)}
+                </span>
+              ))}
+            </p>
+          )}
+        </>
+      );
     case 'lyrics': {
       const hasChords = line.segments.some((s) => s.chord !== undefined);
       // A chord line's bar lines and repeats ("| x2") stay on the chord row.
