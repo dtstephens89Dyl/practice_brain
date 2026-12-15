@@ -382,6 +382,15 @@ function RunningSession({
     track(repositories.sessions.updateEntry(entry.id, { peeked: true }));
   }
 
+  /** CHD-4: a tapped diagram's voicing is remembered on the song. */
+  function chooseVoicing(chord: string, voicing: number) {
+    const chart = item?.chart;
+    if (item === undefined || chart === undefined) return;
+    const next = { ...chart, voicings: { ...chart.voicings, [chord]: voicing } };
+    setItems((m) => new Map(m).set(item.id, { ...item, chart: next }));
+    track(repositories.items.update(item.id, { chart: next }));
+  }
+
   /** SES-9: the note becomes the item's focus from its next entry on. */
   function noteToFocus() {
     const text = notes.get(state.index);
@@ -476,6 +485,9 @@ function RunningSession({
       openNote();
     } else if (e.key === 'p' || e.key === 'P') {
       peek();
+    } else if ((e.key === 'd' || e.key === 'D') && chartOpen) {
+      // CHD-4: D shows or hides the chord diagrams.
+      document.querySelector<HTMLButtonElement>('.session__chart .chart__diagrams-toggle')?.click();
     } else if (e.key === 'c' || e.key === 'C') {
       toggleView('chart');
     } else if (e.key === 's' || e.key === 'S') {
@@ -690,6 +702,8 @@ function RunningSession({
                   controls={toggles}
                   // CHD-3: in the key this entry is played in, with the song's capo.
                   play={{ key: entryKey, capo: item?.chart?.capo, tonality: item?.tonality }}
+                  voicings={item?.chart?.voicings}
+                  onVoicing={chooseVoicing}
                 />
               </div>
             )}

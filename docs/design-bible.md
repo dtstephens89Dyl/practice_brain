@@ -180,6 +180,7 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | ↑ / ↓ | Scroll an open score inside its own area; turn a page of an open chord chart |
 | − / + | Zoom an open score (notation or PDF) or chord chart |
 | C / S | Open or close the chord chart / the score (CHD-2) |
+| D | Show or hide the chord diagrams on an open chart (CHD-4) |
 
 ### The score on the sheet (NOT-9)
 
@@ -191,7 +192,7 @@ A PDF score (NOT-10) sits in the same area: its pages stack one under another at
 
 A song with a chord chart opens with it showing, in the same area as a score, with the item's lines closed up as for a score. "Chart" and "Score" keys sit on the chart's row (Score only when the song also has one); C and S switch between them, and pressing the open one's key again closes it. Chords are 28 px bold (700) above the syllable they start on, lyrics 28 px Medium (500), section labels and comments 22 px small caps in `--ink-soft`; zoom (75–150%, remembered on this device apart from the score's) never takes the chords or words below 22 px. The item name stands in for the chart's title. With a capo, one 22 px `--ink-soft` line above the first section says "Capo 2 · shapes in G, sounds in A" (CHD-3); the chords are always the shapes to finger, in the key this entry is played in. A repeated `{chorus}` shows its label and its chords in a row, not the words again.
 
-The chart flows into as many columns as fit a full lyric line at stand size (one on a laptop sheet, two on a wide screen), and the columns flow into pages to the right. ↑ and ↓ (or a pedal in arrow mode) turn one page; the row says "Page 2 of 5" at 22 px beside the ↑ and ↓ keys. A line never splits across columns or pages. Nothing moves until a page is turned, the page itself never scrolls, and Page Down / Page Up keep their session meanings (Done then next, Pause).
+The chart flows into as many columns as fit a full lyric line at stand size (one on a laptop sheet, two on a wide screen), and the columns flow into pages to the right. ↑ and ↓ (or a pedal in arrow mode) turn one page; the row says "Page 2 of 5" at 22 px beside the ↑ and ↓ keys. A line never splits across columns or pages. Chord diagrams (CHD-4) open the first page: one per chord in the song, in order of first use, each with its name at 28 px bold above a fretboard grid (open strings as rings, muted ones as crosses, barres as bars, "5fr" at 22 px when it sits up the neck) and a slash chord's bass note named under it at 22 px. A chord with a second voicing has a hairline `--rule` outline and shows the next voicing when tapped. A chord with no shape says "No diagram". Nothing moves until a page is turned, the page itself never scrolls, and Page Down / Page Up keep their session meanings (Done then next, Pause).
 
 ## Accessibility at a distance
 

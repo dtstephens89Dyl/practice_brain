@@ -57,6 +57,8 @@ export interface ItemChart {
   source: string;
   /** Capo fret for this song (CHD-3); 0 = none. Unset: the chart's own `{capo}`. */
   capo?: number;
+  /** CHD-4: the voicing chosen for each chord's diagram, by chord name; unset = the first. */
+  voicings?: Record<string, number>;
 }
 
 /** A problem spot's bars (NOT-6), 1-based and inclusive. */

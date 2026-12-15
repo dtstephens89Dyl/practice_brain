@@ -526,7 +526,7 @@ As Dylan, I want the chart in the key I'm playing, so that I can rotate keys or 
 As Dylan, I want a diagram for each chord in the song, so that I can check a shape without looking it up.
 
 **Acceptance criteria**
-- Given a chart, then a strip of diagrams for every chord used (after transpose and capo), in order of first use, sits at the top of the chart. D hides or shows it, remembered on this device.
+- Given a chart, then a strip of diagrams for every chord used (after transpose and capo), in order of first use, sits at the top of the chart's first page and flows into its pages, so none is cut off. D hides or shows it, remembered on this device.
 - Diagrams come from a checked subset of chords-db (MIT), vendored into core as data with its licence: major, minor, 7, maj7, m7, sus2, sus4, add9, dim, aug and m7♭5, up to two voicings each. A slash chord uses its chord's diagram with the bass note named under it.
 - Tapping a diagram cycles its voicings; the choice is remembered on the item.
 - A chord with no data shows its name and "No diagram".
