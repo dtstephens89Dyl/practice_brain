@@ -84,7 +84,9 @@ describe("Chord charts: paste a chart (CHD-1)", () => {
 
   it("only songs have a chart tab", async () => {
     const user = userEvent.setup();
-    render(<ItemEditor title="Add item" onSave={vi.fn()} onCancel={() => {}} />);
+    render(
+      <ItemEditor title="Add item" onSave={vi.fn()} onCancel={() => {}} />,
+    );
     expect(screen.queryByRole("tab", { name: "Chart" })).toBeNull();
     await user.selectOptions(screen.getByLabelText("Type"), "Song");
     expect(screen.getByRole("tab", { name: "Chart" })).toBeInTheDocument();
@@ -131,6 +133,29 @@ describe("Chord charts: capo (CHD-3)", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         chart: { source: "{key: G}\n[G]Morning [D]light", capo: 2 },
+      }),
+      undefined,
+    );
+  });
+});
+
+describe("Chord charts: song length (CHD-5)", () => {
+  it("the song length is saved with the chart, and a wrong one is caught", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderSong("[G]Morning [D]light");
+    await user.click(screen.getByRole("tab", { name: "Chart" }));
+    const length = screen.getByLabelText("Song length");
+    await user.type(length, "3:75");
+    expect(length).toHaveAttribute("aria-invalid", "true");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.clear(length);
+    await user.type(length, "4:05");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chart: { source: "[G]Morning [D]light", durationSeconds: 245 },
       }),
       undefined,
     );
