@@ -86,3 +86,40 @@ describe("Import scores (NOT-5)", () => {
     );
   });
 });
+
+describe("Import chart files (CHD-6)", () => {
+  it("importing chordpro files creates songs with charts", async () => {
+    // Written for this test; not from any published song.
+    const cho = "{title: Harbour}\n{key: G}\n{tempo: 92}\n[G]Morning [D]light";
+    const txt = "Am       F\nLow tide rolling\n";
+    const user = userEvent.setup({ applyAccept: true });
+    const { services } = renderWithServices(<Library />);
+    await user.upload(await screen.findByLabelText("Import scores"), [
+      new File([cho], "harbour.cho"),
+      new File([txt], "Low tide.txt"),
+      new File([""], "empty.chordpro"),
+    ]);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Imported 2 songs. Skipped 1: empty.chordpro (That file has no chart in it).",
+    );
+    const items = await services.repositories.items.list();
+    const harbour = items.find((i) => i.name === "Harbour");
+    expect(harbour).toMatchObject({
+      type: "song",
+      status: "learning",
+      keys: ["G"],
+      tonality: "major",
+      tempo: 92,
+      chart: { source: cho },
+    });
+    expect(harbour?.score).toBeUndefined();
+    expect(items.find((i) => i.name === "Low tide")).toMatchObject({
+      type: "song",
+      status: "learning",
+      chart: { source: "[Am]Low tide [F]rolling" },
+    });
+    // Both show the Chart marker in the library.
+    const list = await screen.findByRole("list", { name: "Library items" });
+    expect(within(list).getAllByText("Chart")).toHaveLength(2);
+  });
+});
