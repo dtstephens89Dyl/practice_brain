@@ -952,3 +952,90 @@
 .score__note {
   color: var(--ink-soft);
 }
+
+/* CHD-1: a chord chart. Chords sit above the words they start on. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font: 400 18px/1.3 var(--font-interface);
+  color: var(--ink);
+}
+
+.chart__title {
+  margin: 0;
+  font: 600 22px/1.2 var(--font-names);
+}
+
+.chart__artist {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.chart__section {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart__label {
+  margin: 0 0 var(--space-1);
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.chart__comment {
+  margin: 0;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.chart__line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.chart__seg {
+  display: inline-flex;
+  flex-direction: column;
+  white-space: pre;
+}
+
+.chart__chord {
+  font-weight: 700;
+  padding-right: var(--space-2);
+}
+
+.chart__line--chords .chart__chord {
+  padding-right: 0;
+}
+
+.chart__blank {
+  height: var(--space-3);
+}
+
+.editor__chart {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.library__marker {
+  font: 400 14px/1 var(--font-interface);
+  color: var(--ink-soft);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-chip);
+  padding: 2px var(--space-2);
+  justify-self: start;
+}
+
+.chart__line--chords {
+  white-space: pre;
+}
+
+.chart__repeat {
+  font-weight: 400;
+}

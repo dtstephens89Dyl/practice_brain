@@ -35,8 +35,17 @@ import {
   type SpotBars,
   validateScoreFile,
   SCORE_FILE_MESSAGES,
+  toChordPro,
 } from '@practice-brain/core';
-import { useCallback, useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useCallback,
+  useId,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type FormEvent,
+} from 'react';
+import { ChartView } from '../chart/ChartView';
 import { ChipPicker } from '../components/ChipPicker';
 import { ItemScore } from '../notation/ItemScore';
 import { LazyScoreView } from '../notation/LazyScoreView';
@@ -86,6 +95,8 @@ interface FormValues {
   fromMemory: boolean;
   /** Move to the next key after each play (GEN-7). */
   rotateKeys: boolean;
+  /** Songs only: the chord chart as ChordPro (CHD-1). */
+  chartSource: string;
 }
 
 const EMPTY: FormValues = {
@@ -107,6 +118,7 @@ const EMPTY: FormValues = {
   scalePosition: 'caged:1',
   fromMemory: false,
   rotateKeys: true,
+  chartSource: '',
 };
 
 /** The generator's key: the item's current or first key when it is one, else A. */
@@ -132,6 +144,7 @@ export function toFormValues(item?: Partial<NewItem>): FormValues {
     scoreTex: item.score?.kind === 'alphatex' ? item.score.source : '',
     fromMemory: item.fromMemory === true,
     rotateKeys: rotatesKeys({ type: item.type ?? 'scale', rotateKeys: item.rotateKeys }),
+    chartSource: item.chart?.source ?? '',
     ...(item.score?.kind === 'generated-scale' && isScaleId(item.score.scale)
       ? {
           scale: item.score.scale,
@@ -165,6 +178,10 @@ function toItem(v: FormValues, base?: NewItem, file?: AttachedFile): NewItem {
     targetTempo: toBpm(v.targetTempo),
     tags: v.tags,
     score: toScore(v, file),
+    chart:
+      v.type === 'song' && v.chartSource.trim() !== ''
+        ? { ...base?.chart, source: v.chartSource }
+        : undefined,
     rotateKeys: v.rotateKeys,
     fromMemory: v.fromMemory && (file !== undefined || toScore(v) !== undefined) ? true : undefined,
   };
@@ -216,7 +233,9 @@ function fileTrack(file: AttachedFile): number {
   return file.upload.track ?? 0;
 }
 
-type EditorTab = 'details' | 'score';
+type EditorTab = 'details' | 'score' | 'chart';
+
+const TAB_LABELS: Record<EditorTab, string> = { details: 'Details', score: 'Score', chart: 'Chart' };
 
 function GeneratedPreview({
   score,
@@ -264,7 +283,7 @@ export function ItemEditor({
   const [values, setValues] = useState<FormValues>(() => toFormValues(initial));
   const [errors, setErrors] = useState<ItemErrors>({});
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<EditorTab>('details');
+  const [chosenTab, setTab] = useState<EditorTab>('details');
   const [file, setFile] = useState<AttachedFile | undefined>(() => initialFile(initial));
   const [fileError, setFileError] = useState<string>();
   const [tracks, setTracks] = useState<string[]>([]);
@@ -321,6 +340,21 @@ export function ItemEditor({
   function removeFile() {
     setFile(undefined);
     setTracks([]);
+  }
+
+  // CHD-1: only songs have a Chart tab.
+  const tabs: EditorTab[] = values.type === 'song' ? ['details', 'score', 'chart'] : ['details', 'score'];
+  const tab = tabs.includes(chosenTab) ? chosenTab : 'details';
+
+  /** CHD-1: pasted chords over words goes in as ChordPro. */
+  function pasteChart(e: ClipboardEvent<HTMLTextAreaElement>) {
+    const text = e.clipboardData.getData('text/plain');
+    const converted = toChordPro(text);
+    if (converted === text) return;
+    e.preventDefault();
+    const box = e.currentTarget;
+    const { selectionStart, selectionEnd, value } = box;
+    set('chartSource', value.slice(0, selectionStart) + converted + value.slice(selectionEnd));
   }
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
@@ -392,7 +426,7 @@ export function ItemEditor({
       <h1 id={`${id}-title`}>{title}</h1>
 
       <div className="tabs" role="tablist" aria-label="Item">
-        {(['details', 'score'] as const).map((t) => (
+        {tabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -403,7 +437,7 @@ export function ItemEditor({
             aria-controls={`${id}-panel`}
             onClick={() => setTab(t)}
           >
-            {t === 'details' ? 'Details' : 'Score'}
+            {TAB_LABELS[t]}
           </button>
         ))}
       </div>
@@ -873,6 +907,31 @@ export function ItemEditor({
               />
             )}
           </>
+        )}
+        {tab === 'chart' && (
+          <div className="editor__chart">
+            <div className="field">
+              <label htmlFor={`${id}-chart`}>Chord chart</label>
+              <textarea
+                id={`${id}-chart`}
+                className="editor__tex"
+                value={values.chartSource}
+                onChange={(e) => set('chartSource', e.target.value)}
+                onPaste={pasteChart}
+                placeholder={'{title: Song}\n{key: G}\n[G]Words under [C]chords'}
+                rows={16}
+                spellCheck={false}
+              />
+              <p className="editor__hint">
+                Paste chords over words, or type ChordPro. Pasted charts are converted to ChordPro.
+              </p>
+            </div>
+            {values.chartSource.trim() === '' ? (
+              <p className="editor__hint">Paste a chart to see it here.</p>
+            ) : (
+              <ChartView source={values.chartSource} label="Chart preview" />
+            )}
+          </div>
         )}
       </div>
 

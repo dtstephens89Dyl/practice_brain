@@ -196,6 +196,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
       genre: undefined,
       focus: undefined,
       fromMemory: undefined,
+      chart: undefined,
       tempo: undefined,
       targetTempo: undefined,
       ...item,
@@ -397,6 +398,7 @@ export function Library({ initialFilter = 'all' }: { initialFilter?: LibraryFilt
                   {item.name}
                 </button>
                 <span className="library__meta">{itemMeta(item)}</span>
+                {item.chart !== undefined && <span className="library__marker">Chart</span>}
               </div>
               <StatusChip status={item.status} onToggle={() => void toggleStatus(item)} />
               <span className="library__tempo">
