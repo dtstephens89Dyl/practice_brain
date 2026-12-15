@@ -1,4 +1,5 @@
 import { Suspense, lazy, type ComponentProps } from 'react';
+import { SheetControls } from './SheetControls';
 
 const ScoreViewChunk = lazy(() => import('./ScoreView').then((m) => ({ default: m.ScoreView })));
 
@@ -8,7 +9,9 @@ export function LazyScoreView(props: ComponentProps<typeof ScoreViewChunk>) {
     <Suspense
       fallback={
         <div className="score">
-          {props.controls !== undefined && <div className="score__controls">{props.controls}</div>}
+          {props.controls !== undefined && (
+            <SheetControls focus={props.focus}>{props.controls}</SheetControls>
+          )}
           <p className="score__loading">Loading the score…</p>
         </div>
       }

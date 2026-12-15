@@ -564,6 +564,64 @@ As Dylan, I want to import ChordPro files in bulk, so that charts I already keep
 **Tests**
 - Component: `importing chordpro files creates songs with charts`
 
+## Added: Focus view
+
+Not slotted into a release; asked for after the chord chart work (0.7) and built on its own. GitHub issue #136.
+
+### NOT-12 Focus view for the score
+
+Added from Dylan's request on 2026-12-15.
+
+As Dylan, I want to blow the score up to fill the screen while I play, so that I can read more of it from the music stand without scrolling.
+
+**Why:** in a session the score (NOT-9), a PDF (NOT-10) and a chord chart (CHD-2) all share one area: the item sheet, 7 of 12 columns, under the top bar and above the 120 px action bar. On a 1440×900 laptop that is roughly 750 px wide and well under half the screen; at 1024×768 a chart page holds about two lines of lyrics. Focus gives the open sheet the whole window for as long as I want it, then puts the four zones back exactly as they were.
+
+Defaults that stand (Dylan didn't object): smaller log keys in the bar; Focus has its own zoom up to 200%; Focus carries on to the next item if it has a score or chart; session screen only.
+
+**Acceptance criteria**
+
+*Opening and closing*
+- Given a score, PDF or chord chart open in a session, then a "Focus" key sits on its row, and F (or the key) opens Focus.
+- Given Focus opens, then the app asks the browser for fullscreen (Fullscreen API on the whole app, so the keys and the bar keep working). If the API is missing or refused (iPhone Safari, a browser setting), then Focus still opens as a fixed overlay that covers the whole window. Either way the result looks the same.
+- Given Focus is open, then Esc, F or the "Exit focus" key closes it, and the session screen comes back with its four zones unchanged, the same item, timer and scroll position or chart page.
+- Given I leave browser fullscreen some other way (the browser's own Esc, a gesture, switching window), then Focus closes too; the app never shows the slim bar outside Focus or the four zones inside it.
+- Given nothing is open in the score area (no score or chart, or "Play from memory" before Peek), then F does nothing and no Focus key shows.
+
+*What Focus shows*
+- The open sheet fills the window except one slim bar along the bottom, where the action bar normally sits. The bar holds, left to right: Exit focus; item name (cut short with "…" when there's no room) and key; timer; tempo; the sheet's own controls (Play for alphaTab, "PDF: no playback" for a PDF, "Page 2 of 5" for a chart; − / + zoom); then Nailed it, Done, Struggled, Skip, in that order, Done as the one primary key.
+- The bar keeps the bible's floor: nothing that needs reading under 22 px, keys at least 56 px tall with 16 px between them. It is shorter than the session action bar on purpose; the design bible records this as Focus's one exception to the 96 px action key rule.
+- The sheet is drawn to the full window width: nothing cut off on the right at 1440×900 or 1024×768, and the page itself never scrolls.
+- A score or PDF scrolls inside the Focus area with ↑ / ↓; during playback the area follows the cursor (NOT-9). A chart flows into as many columns as fit (two at 1440 wide) and ↑ / ↓ turn a page (CHD-2).
+- − / + zoom 75 / 100 / 125 / 150 / 175 / 200%. Focus remembers its own zoom on this device, apart from the sheet's zoom, so a big Focus zoom doesn't blow up the normal sheet.
+- When a chord diagram strip (CHD-4) or autoscroll (CHD-5) exists, it works in Focus the same way it does on the sheet. Problem spots (NOT-7) and generated scales show in Focus like any score.
+
+*During the session*
+- Every session key keeps its meaning in Focus: Space, 1–4, ← / →, Page Down (Done, then next), Page Up (Pause), N, P, C / S. A pedal works with no extra setup.
+- Time up turns the bar's timer `--learning` with one pulse (no pulse with reduced motion); Logging shows the tempo nudge in the bar; Paused dims the sheet to 40% and writes "paused" over the bar's timer.
+- Given I move on to the next item, then Focus stays open if that item has a score or chart, and closes (back to the four zones) if it doesn't. Wrap-up always closes it.
+- Opening and closing Focus is a cut or a fade of 250 ms or less, and a plain cut with reduced motion. Nothing moves while the timer runs.
+- The screen wake lock stays held in Focus.
+- The design bible's session layout, controls table (F, Esc) and accessibility notes describe Focus.
+
+**As built (2026-12-15)**
+- Opening and closing is a plain cut. The sheet is never rebuilt: its controls row moves into the bar, so a score keeps its scroll position and a chart turns to the page that holds the line being read after it reflows.
+- To keep the bar on one line, Diagrams, Autoscroll and the chart's ↑ / ↓ keys stay on the keyboard only (D, A, ↑ / ↓) in Focus; "Page 2 of 5" and Autoscroll's speed still show. Below 1280 px wide the bar also drops "bpm", the zoom percentage, the key and the word "focus" on the Exit key (still named "Exit focus" for screen readers), and the item name gives way first.
+- The mid-session break (GEN-6) also closes Focus, like the wrap-up.
+
+**Known limits (not in this story)**
+- Focus is for the session screen only. The editor's preview keeps its fixed size.
+- No "fit whole page" mode for PDFs; Focus fits width and zooms. Fit-page can be a later story if a PDF page is still too tall.
+- No second screen or presenter view.
+
+**Tests**
+- Component: `F opens focus and Esc closes it`
+- Component: `focus falls back to a full-window overlay without the fullscreen api`
+- Component: `leaving browser fullscreen closes focus`
+- Component: `log keys and pedal keys work in focus`
+- Component: `focus stays open for a next item with a score and closes for one without`
+- Component: `focus zoom is remembered apart from the sheet zoom`
+- E2E: `focus fills the window with the score and gives the four zones back` (1440×900 and 1024×768: a long fixture score and a fixture chart written for the test; checks the sheet's width, that the page never scrolls, and that the zones are back where they were)
+
 ## Later: Account and sync
 
 Needs Dylan's go-ahead before work starts, because it adds a hosted Supabase project. The stories are outlined here and get named tests when they are planned.

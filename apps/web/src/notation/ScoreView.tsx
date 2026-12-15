@@ -2,8 +2,9 @@ import { orderBars, playbackSpeed, type SpotBars } from '@practice-brain/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadAlphaTab, type AlphaTabModule } from './alphatab';
 import { plainScoreError } from './scoreError';
+import { SheetControls, type SheetFocus } from './SheetControls';
 import { ZoomControl } from './ZoomControl';
-import { readZoom, stepZoom, writeZoom, type ScoreZoom } from './zoom';
+import { SCORE_ZOOM_KEY, useSheetZoom } from './zoom';
 
 type Api = InstanceType<AlphaTabModule['AlphaTabApi']>;
 
@@ -41,6 +42,8 @@ interface ScoreViewProps {
    * Fixed when alphaTab is created.
    */
   bars?: SpotBars;
+  /** NOT-12: Focus's zoom, and the bar the controls move into. */
+  focus?: SheetFocus;
 }
 
 /**
@@ -56,11 +59,12 @@ export function ScoreView({
   onBars,
   onBarCount,
   bars,
+  focus,
 }: ScoreViewProps) {
   const host = useRef<HTMLDivElement>(null);
   /** The score's own scroll area (NOT-9): long scores scroll here, never the page. */
   const viewport = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState<ScoreZoom>(readZoom);
+  const { zoom, steps, change: changeZoom } = useSheetZoom(SCORE_ZOOM_KEY, focus?.on);
   /** The zoom alphaTab was created with, so the first render isn't repeated. */
   const createdZoom = useRef(zoom);
   const api = useRef<Api | null>(null);
@@ -225,12 +229,6 @@ export function ScoreView({
     instance.render();
   }, [ready, zoom]);
 
-  function changeZoom(direction: 1 | -1) {
-    const next = stepZoom(zoom, direction);
-    setZoom(next);
-    writeZoom(next);
-  }
-
   function togglePlay() {
     const instance = api.current;
     if (instance === null) return;
@@ -240,7 +238,7 @@ export function ScoreView({
 
   return (
     <div className="score">
-      <div className="score__controls">
+      <SheetControls focus={focus}>
         {controls}
         {playback !== undefined && (
           <button
@@ -256,8 +254,8 @@ export function ScoreView({
         {playback !== undefined && tempo !== undefined && (
           <span className="score__tempo">{tempo} bpm</span>
         )}
-        <ZoomControl zoom={zoom} onZoom={changeZoom} />
-      </div>
+        <ZoomControl zoom={zoom} onZoom={changeZoom} steps={steps} />
+      </SheetControls>
       {error !== null && (
         <p className="score__error" role="status">
           {error}

@@ -183,6 +183,8 @@ Controls for when your hands are busy. Bluetooth page-turner pedals send arrow o
 | D | Show or hide the chord diagrams on an open chart (CHD-4) |
 | A | Start or stop autoscroll on an open chart (CHD-5) |
 | , / . | Autoscroll slower / faster, 10% a step (CHD-5) |
+| F | Open or close Focus on an open score, PDF or chord chart (NOT-12) |
+| Esc | Close Focus |
 
 ### The score on the sheet (NOT-9)
 
@@ -198,13 +200,21 @@ The chart flows into as many columns as fit a full lyric line at stand size (one
 
 Autoscroll (CHD-5) is off when an item opens. "Autoscroll" (A) on the chart's row starts it: the chart becomes one tall column, starting from the line at the top of the page in view, and glides down so its last line comes into view as the song ends (the chart's `{duration}`, else the length typed in the editor, else 3:30). While it runs, the row shows "Speed 100%" at 22 px between ‹ and › keys (, and . from the keyboard, 50–200% in 10% steps, remembered on the song) in place of the page count; ↑ and ↓ still move it a page. Only the chart area moves. Logging, pausing or moving on stops it, and resuming does not restart it. Stopped, the chart stays as one column and ↑ / ↓ move it a page at a time. With reduced motion it turns a whole page at a time, as often as gliding would cover one.
 
+### Focus (NOT-12)
+
+With a score, PDF or chord chart open, a "Focus" key sits on its row (F from the keyboard). Focus asks the browser for fullscreen on the whole app and, where that's missing or refused (iPhone Safari), covers the window as a fixed overlay that looks the same. The top bar and readouts step aside: the open sheet runs the full window width with a 16 px margin, down to one slim bar along the bottom where the action bar sits.
+
+The bar holds, left to right: Exit focus; the item name (Plex Serif 28 px, cut short with "…") and key at 22 px; the timer at 40 px; the tempo at 32 px ("bpm" at 22 px in `--ink-soft`); the sheet's own row (Play, "PDF: no playback" or "Page 2 of 5", then − / + zoom); then Nailed it, Done, Struggled, Skip, Done the one primary key. Keys are 56 px tall at 22 px with 16 px between them. **This is Focus's one exception to the 96 px action key rule**: the bar trades key height for sheet height, and keeps the 22 px floor. Diagrams, Autoscroll and the chart's ↑ / ↓ live on their keys (D, A, ↑ / ↓) in Focus. Below 1280 px wide the bar drops "bpm", the zoom percentage, the key and the word "focus" on Exit; the item name gives way first.
+
+Time up turns the bar's timer `--learning` with its one pulse; Logging puts −8 / +4 beside the tempo; Paused dims the sheet and timer to 40% with "paused" in pencil over the timer. Focus zooms 75–200%, remembered on this device apart from the sheet's zoom. Esc, F or Exit focus gives the four zones back exactly as they were. Moving on keeps Focus open if the next item has a score or chart; otherwise, and at the break and wrap-up, it closes. Opening and closing are cuts.
+
 ## Accessibility at a distance
 
 The test for every session-screen change: put the laptop on the stand at 70% brightness, sit 1.5 m back with the guitar, and read the screen in one glance.
 
 - **Size:** timer and tempo at least 56 px, the item name at least 48 px, nothing that needs reading below 22 px. Only Medium or heavier weights on the session screen.
 - **Contrast:** at least 7:1 for session readouts (WCAG AAA) and 4.5:1 for everything else. `--ink` on `--sheet` is 12.7:1 in Paper and 13.1:1 in Stage.
-- **Targets:** action keys at least 96 px tall and 160 px wide on the session screen, and at least 44 px elsewhere. Keep at least 16 px between keys so a quick tap doesn't hit the neighbour.
+- **Targets:** action keys at least 96 px tall and 160 px wide on the session screen (Focus's slim bar is the one exception: 56 px keys, NOT-12), and at least 44 px elsewhere. Keep at least 16 px between keys so a quick tap doesn't hit the neighbour.
 - **Fixed positions:** the action bar order never changes, so your hand learns it.
 - **More than colour:** status, deltas and time-up each also use an icon, word or shape.
 - **Hands-free:** everything in a session works from the keyboard or a page-turner pedal (see the controls table). Focus shows as a 3 px `--pencil` ring.

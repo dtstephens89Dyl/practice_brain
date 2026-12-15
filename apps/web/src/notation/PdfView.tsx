@@ -1,8 +1,9 @@
 import { SCORE_FILE_MESSAGES } from '@practice-brain/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SheetControls, type SheetFocus } from './SheetControls';
 import { ZoomControl } from './ZoomControl';
 import { openPdf, type OpenedPdf, type PdfDocument } from './pdf';
-import { readZoom, stepZoom, writeZoom, type ScoreZoom } from './zoom';
+import { SCORE_ZOOM_KEY, useSheetZoom } from './zoom';
 
 /** The score row's words for a PDF: it is pictures of music, so nothing plays. */
 export const PDF_NO_PLAYBACK = 'PDF: no playback';
@@ -16,6 +17,8 @@ interface PdfViewProps {
   label?: string;
   /** Extra keys for the controls row (the session's Score toggle). */
   controls?: ReactNode;
+  /** NOT-12: Focus's zoom, and the bar the controls move into. */
+  focus?: SheetFocus;
 }
 
 /**
@@ -23,7 +26,7 @@ interface PdfViewProps {
  * width (times the remembered zoom). The pages scroll inside the score's own
  * area (`.score__viewport`, like NOT-9), never the page.
  */
-export function PdfView({ data, label = 'Score', controls }: PdfViewProps) {
+export function PdfView({ data, label = 'Score', controls, focus }: PdfViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const pagesHost = useRef<HTMLDivElement>(null);
   /** The open document, or why it couldn't be opened, for the bytes it came from. */
@@ -36,7 +39,7 @@ export function PdfView({ data, label = 'Score', controls }: PdfViewProps) {
   const current = opened?.data === data ? opened : undefined;
   const doc = current?.doc;
   const error = current?.error ?? drawError;
-  const [zoom, setZoom] = useState<ScoreZoom>(readZoom);
+  const { zoom, steps, change: changeZoom } = useSheetZoom(SCORE_ZOOM_KEY, focus?.on);
   /** The viewport's inner width in CSS pixels; pages are drawn to fit it. */
   const [width, setWidth] = useState(0);
 
@@ -116,19 +119,13 @@ export function PdfView({ data, label = 'Score', controls }: PdfViewProps) {
     };
   }, [doc, width, zoom]);
 
-  function changeZoom(direction: 1 | -1) {
-    const next = stepZoom(zoom, direction);
-    setZoom(next);
-    writeZoom(next);
-  }
-
   return (
     <div className="score score--pdf">
-      <div className="score__controls">
+      <SheetControls focus={focus}>
         {controls}
         <span className="score__note">{PDF_NO_PLAYBACK}</span>
-        <ZoomControl zoom={zoom} onZoom={changeZoom} />
-      </div>
+        <ZoomControl zoom={zoom} onZoom={changeZoom} steps={steps} />
+      </SheetControls>
       <div
         ref={viewport}
         className="score__viewport score__viewport--pdf"

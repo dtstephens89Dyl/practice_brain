@@ -67,6 +67,30 @@ type SheetView = "score" | "chart" | "none";
 /** How far ↑ and ↓ scroll an open score (NOT-9). */
 export const SCORE_SCROLL_PX = 160;
 
+/** NOT-12: the Focus key's words, on the sheet's row and in the Focus bar. */
+export const FOCUS_LABEL = "Focus";
+export const EXIT_FOCUS_LABEL = "Exit focus";
+
+/** NOT-12: asks for browser fullscreen; false when it's missing or refused. */
+async function enterFullscreen(): Promise<boolean> {
+  const root = document.documentElement;
+  if (typeof root.requestFullscreen !== "function") return false;
+  try {
+    await root.requestFullscreen();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function leaveFullscreen(): void {
+  if (
+    typeof document.exitFullscreen === "function" &&
+    document.fullscreenElement
+  )
+    void document.exitFullscreen().catch(() => {});
+}
+
 /** How long the Logging state stays before moving on by itself. */
 export const LOGGING_MS = 4000;
 
@@ -159,6 +183,15 @@ function RunningSession({
    * Unset means the item's default: its chart when it has one, else nothing.
    */
   const [shown, setShown] = useState<SheetView>();
+  /**
+   * NOT-12: Focus is open: the sheet fills the window above one slim bar. The
+   * same flag drives real fullscreen and the full-window fallback.
+   */
+  const [focusAsked, setFocusAsked] = useState(false);
+  /** The Focus bar's slot the open sheet moves its controls into. */
+  const [focusHost, setFocusHost] = useState<HTMLElement | null>(null);
+  /** The break's timer moves on by itself: this render's Focus check for the next item. */
+  const keepFocusForNext = useRef(() => {});
   /** CHD-5: the entry whose chart is autoscrolling, if any. */
   const [scrollingEntry, setScrollingEntry] = useState<number>();
   /** When the current entry was logged, so later saves keep that time. */
@@ -243,6 +276,7 @@ function RunningSession({
         setSuggestion(undefined);
         setNoteDraft(undefined);
         setShown(undefined);
+        keepFocusForNext.current();
         dispatch({ type: "next" });
       }
     }, 250);
@@ -330,11 +364,57 @@ function RunningSession({
   /** The chart shows first; S and C switch (CHD-2). */
   const view: SheetView = hidden
     ? "none"
-    : (shown ?? (chart !== undefined ? "chart" : "none"));
+    : (shown ??
+      (chart !== undefined
+        ? "chart"
+        : // NOT-12: Focus carries on into the next item's score.
+          focusAsked && score !== undefined
+          ? "score"
+          : "none"));
   const scoreOpen = view === "score" && score !== undefined;
   const chartOpen = view === "chart" && chart !== undefined;
   /** NOT-9: with the score or chart open, the sheet's other lines make room for it. */
   const scoreMode = scoreOpen || chartOpen;
+  /**
+   * NOT-12: Focus shows only while there is a sheet to fill the window with.
+   * Nothing open, the break and the wrap-up give the four zones back.
+   */
+  const canFocus = scoreMode && state.phase !== "wrap-up" && !onBreak;
+  // The break and the wrap-up end Focus, in the overlay as in fullscreen.
+  if (focusAsked && (onBreak || state.phase === "wrap-up")) setFocusAsked(false);
+  const focusOn = focusAsked && canFocus;
+  const sheetFocus = { on: focusOn, host: focusHost };
+
+  function openFocus() {
+    if (!canFocus) return;
+    setFocusAsked(true);
+    // Fullscreen on the whole app, so the bar and keys stay inside it. If the
+    // browser has no Fullscreen API or refuses, Focus covers the window anyway.
+    void enterFullscreen();
+  }
+
+  function closeFocus() {
+    setFocusAsked(false);
+    leaveFullscreen();
+  }
+
+  // Leaving browser fullscreen some other way (its own Esc, a gesture) closes Focus.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFocusAsked(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // Focus closing by itself (nothing open, the break, the wrap-up) leaves
+  // fullscreen too, so the four zones never show inside it.
+  useEffect(() => {
+    if (!focusOn) leaveFullscreen();
+  }, [focusOn]);
+
+  // Leaving the session never leaves the browser in fullscreen.
+  useEffect(() => leaveFullscreen, []);
   function toggleView(next: "score" | "chart") {
     if (hidden || (next === "score" ? score : chart) === undefined) return;
     setScrollingEntry(undefined);
@@ -354,7 +434,7 @@ function RunningSession({
     if (!chartOpen) return;
     setScrollingEntry(scrolling ? undefined : state.index);
   }
-  const toggles = (
+  const toggles = focusOn ? undefined : (
     <>
       {chart !== undefined && (
         <button
@@ -374,6 +454,15 @@ function RunningSession({
           onClick={() => toggleView("score")}
         >
           Score
+        </button>
+      )}
+      {scoreMode && canFocus && (
+        <button
+          type="button"
+          className="key key--quiet session__focus-key"
+          onClick={openFocus}
+        >
+          {FOCUS_LABEL}
         </button>
       )}
     </>
@@ -485,7 +574,19 @@ function RunningSession({
     dispatch({ type: "start", at: at() });
   }
 
+  /** NOT-12: Focus carries on only into an item with a score or chart to show. */
+  function keepFocusFor(index: number) {
+    const next = entries[index];
+    const nextItem = next === undefined ? undefined : items.get(next.itemId);
+    const sheet =
+      nextItem !== undefined &&
+      (nextItem.chart !== undefined || nextItem.score !== undefined) &&
+      nextItem.fromMemory !== true;
+    if (!sheet) setFocusAsked(false);
+  }
+
   function nextItemNow() {
+    keepFocusFor(state.index + 1);
     if (onBreak) setBreakAt("done");
     setSuggestion(undefined);
     setNoteDraft(undefined);
@@ -527,7 +628,7 @@ function RunningSession({
       const name = e.key === "ArrowDown" ? "Next page" : "Previous page";
       document
         .querySelector<HTMLButtonElement>(
-          `.session__score button[aria-label="${name}"]`,
+          `.session button[aria-label="${name}"]`,
         )
         ?.click();
     } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && scoreOpen) {
@@ -541,7 +642,7 @@ function RunningSession({
       const name = e.key === "-" ? "Zoom out" : "Zoom in";
       document
         .querySelector<HTMLButtonElement>(
-          `.session__score button[aria-label="${name}"]`,
+          `.session button[aria-label="${name}"]`,
         )
         ?.click();
     } else if (e.key === "ArrowLeft") {
@@ -566,15 +667,19 @@ function RunningSession({
     } else if ((e.key === "d" || e.key === "D") && chartOpen) {
       // CHD-4: D shows or hides the chord diagrams.
       document
-        .querySelector<HTMLButtonElement>(
-          ".session__chart .chart__diagrams-toggle",
-        )
+        .querySelector<HTMLButtonElement>(".session .chart__diagrams-toggle")
         ?.click();
     } else if ((e.key === "a" || e.key === "A") && chartOpen) {
       // CHD-5: A starts and stops autoscroll; "," and "." step its speed.
       toggleAutoscroll();
     } else if ((e.key === "," || e.key === ".") && scrolling) {
       stepSpeed(e.key === "," ? -1 : 1);
+    } else if (e.key === "f" || e.key === "F") {
+      // NOT-12: F opens Focus and closes it again.
+      if (focusOn) closeFocus();
+      else openFocus();
+    } else if (e.key === "Escape" && focusOn) {
+      closeFocus();
     } else if (e.key === "c" || e.key === "C") {
       toggleView("chart");
     } else if (e.key === "s" || e.key === "S") {
@@ -591,6 +696,7 @@ function RunningSession({
   const keyHandler = useRef(onKey);
   useLayoutEffect(() => {
     keyHandler.current = onKey;
+    keepFocusForNext.current = () => keepFocusFor(state.index + 1);
   });
   useLayoutEffect(() => {
     const listener = (e: KeyboardEvent) => keyHandler.current(e);
@@ -613,7 +719,10 @@ function RunningSession({
     phase === "playing" || phase === "time-up" || phase === "logging";
 
   return (
-    <div className={`session session--${state.phase}`} data-phase={state.phase}>
+    <div
+      className={`session session--${state.phase}${focusOn ? " session--focus" : ""}`}
+      data-phase={state.phase}
+    >
       <header className="session__top">
         <span className="session__mode">
           {MODE_LABELS[session.mode]} · {session.lengthMinutes} min
@@ -824,6 +933,7 @@ function RunningSession({
                   }}
                   voicings={item?.chart?.voicings}
                   onVoicing={chooseVoicing}
+                  focus={sheetFocus}
                   autoscroll={{
                     on: scrolling,
                     onToggle: toggleAutoscroll,
@@ -846,6 +956,7 @@ function RunningSession({
                   controls={toggles}
                   // NOT-7: a spot shows and loops only its bars.
                   bars={item?.bars}
+                  focus={sheetFocus}
                 />
               </div>
             )}
@@ -856,64 +967,128 @@ function RunningSession({
             )}
           </article>
 
-          <div className="session__readouts">
-            <div className="readout">
-              <span className="label">Time</span>
+          {/* NOT-12: in Focus the bar carries the timer and tempo. */}
+          {!focusOn && (
+            <div className="session__readouts">
+              <div className="readout">
+                <span className="label">Time</span>
+                <Timer
+                  timer={state.timer}
+                  at={readAt}
+                  paused={state.phase === "paused"}
+                />
+              </div>
+              <div className="readout">
+                <span className="label">Tempo</span>
+                <span className="tempo">
+                  <button
+                    type="button"
+                    className="key nudge"
+                    onClick={() => nudge(-1)}
+                    disabled={!canNudge}
+                  >
+                    Miss −{LADDER_DOWN}
+                  </button>
+                  <span className="tempo__now">{tempo ?? "—"}</span>
+                  <button
+                    type="button"
+                    className="key nudge"
+                    onClick={() => nudge(1)}
+                    disabled={!canNudge}
+                  >
+                    Clean +{LADDER_UP}
+                  </button>
+                  <span className="tempo__goal">
+                    {item?.targetTempo === undefined
+                      ? "bpm"
+                      : `/ ${item.targetTempo} goal`}
+                  </span>
+                  {/* SES-12: tense last time, so Clean still works but the readout says hold. */}
+                  {tense && <span className="tempo__hold">Hold</span>}
+                  {atGoal(tempo, item?.targetTempo) && (
+                    <span className="tempo__tick">
+                      <span aria-hidden="true">✓</span>
+                      <span className="visually-hidden">at goal</span>
+                    </span>
+                  )}
+                </span>
+                {clean !== undefined && (
+                  <span className="tempo__clean">Clean {clean}</span>
+                )}
+                {item !== undefined && (
+                  <Sparkline
+                    points={tempoHistory(history, item.id)}
+                    today={new Date(readAt)}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <footer className="session__actions" aria-label="Actions">
+        {focusOn && (
+          <>
+            <button
+              type="button"
+              className="key key--quiet focus-bar__exit"
+              aria-label={EXIT_FOCUS_LABEL}
+              onClick={closeFocus}
+            >
+              Exit<span className="focus-bar__exit-more"> focus</span>
+            </button>
+            <span className="focus-bar__item">
+              <span className="focus-bar__name">{item?.name}</span>
+              {item !== undefined && entryKey !== undefined && (
+                <span className="focus-bar__key">
+                  {keyLabel(item, entryKey)}
+                </span>
+              )}
+            </span>
+            <span className="focus-bar__timer">
               <Timer
                 timer={state.timer}
                 at={readAt}
                 paused={state.phase === "paused"}
               />
-            </div>
-            <div className="readout">
-              <span className="label">Tempo</span>
-              <span className="tempo">
+            </span>
+            <span className="focus-bar__tempo">
+              {phase === "logging" && (
                 <button
                   type="button"
                   className="key nudge"
+                  aria-label={`Miss −${LADDER_DOWN}`}
                   onClick={() => nudge(-1)}
                   disabled={!canNudge}
                 >
-                  Miss −{LADDER_DOWN}
+                  −{LADDER_DOWN}
                 </button>
-                <span className="tempo__now">{tempo ?? "—"}</span>
+              )}
+              <span className="focus-bar__bpm">
+                {tempo ?? "—"}
+                <span className="focus-bar__unit"> bpm</span>
+              </span>
+              {phase === "logging" && (
                 <button
                   type="button"
                   className="key nudge"
+                  aria-label={`Clean +${LADDER_UP}`}
                   onClick={() => nudge(1)}
                   disabled={!canNudge}
                 >
-                  Clean +{LADDER_UP}
+                  +{LADDER_UP}
                 </button>
-                <span className="tempo__goal">
-                  {item?.targetTempo === undefined
-                    ? "bpm"
-                    : `/ ${item.targetTempo} goal`}
-                </span>
-                {/* SES-12: tense last time, so Clean still works but the readout says hold. */}
-                {tense && <span className="tempo__hold">Hold</span>}
-                {atGoal(tempo, item?.targetTempo) && (
-                  <span className="tempo__tick">
-                    <span aria-hidden="true">✓</span>
-                    <span className="visually-hidden">at goal</span>
-                  </span>
-                )}
-              </span>
-              {clean !== undefined && (
-                <span className="tempo__clean">Clean {clean}</span>
               )}
-              {item !== undefined && (
-                <Sparkline
-                  points={tempoHistory(history, item.id)}
-                  today={new Date(readAt)}
-                />
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <footer className="session__actions" aria-label="Actions">
+            </span>
+          </>
+        )}
+        {/* The open sheet's own controls move here while Focus is open. */}
+        <span
+          ref={setFocusHost}
+          className="focus-bar__sheet"
+          hidden={!focusOn}
+        />
         {state.phase === "wrap-up" && (
           <button
             type="button"
