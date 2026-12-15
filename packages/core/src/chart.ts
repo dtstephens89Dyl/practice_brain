@@ -349,3 +349,155 @@ export function formatChord(chord: string): string {
     .replace(/\/([A-G])#$/, '/$1♯')
     .replace(/\/([A-G])b$/, '/$1♭');
 }
+
+// --- Transpose and capo (CHD-3) ---------------------------------------------
+
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+/** The usual name of each key centre, by pitch class. */
+const MAJOR_KEY_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+const MINOR_KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'] as const;
+const LETTER_PITCH: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+type Tonality = 'major' | 'minor';
+
+const ROOT = /^([A-G])([#b]?)/;
+
+/** Pitch class (0–11) of a note name like "Bb" or "F#"; undefined for anything else. */
+function pitchOf(note: string): number | undefined {
+  const m = ROOT.exec(note);
+  if (m === null) return undefined;
+  const base = LETTER_PITCH[m[1] ?? ''] ?? 0;
+  return (base + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+}
+
+const mod12 = (n: number) => ((n % 12) + 12) % 12;
+const noteName = (pitch: number, flats: boolean) => (flats ? FLAT_NAMES : SHARP_NAMES)[mod12(pitch)] as string;
+
+/**
+ * Whether a key is written with flats: any key named with a flat, F major,
+ * and D, G, C and F minor. A key name ending in "m" ("Dm") is minor.
+ */
+export function usesFlats(key: string, tonality?: Tonality): boolean {
+  const m = ROOT.exec(key);
+  if (m === null) return false;
+  if (m[2] === 'b') return true;
+  if (m[2] === '#') return false;
+  const minor = tonality === 'minor' || (tonality === undefined && /^[A-G][#b]?m(?!aj)/.test(key));
+  return minor ? ['D', 'G', 'C', 'F'].includes(m[1] ?? '') : m[1] === 'F';
+}
+
+/** The usual name of the key at `pitch`; with `flats`, the flat spelling. */
+function keyName(pitch: number, tonality: Tonality, flats: boolean): string {
+  if (flats) return noteName(pitch, true);
+  return (tonality === 'minor' ? MINOR_KEY_NAMES : MAJOR_KEY_NAMES)[mod12(pitch)] as string;
+}
+
+/**
+ * A chord moved by `semitones`, root and bass note spelled with flats or
+ * sharps; the rest ("m7b5", "add9") is kept. Text that isn't a chord is returned as is.
+ */
+export function transposeChord(chord: string, semitones: number, flats: boolean): string {
+  const root = ROOT.exec(chord);
+  const pitch = pitchOf(chord);
+  if (root === null || pitch === undefined || !isChord(chord)) return chord;
+  let rest = chord.slice(root[0].length);
+  let bass = '';
+  const slash = /\/([A-G][#b]?)$/.exec(rest);
+  if (slash !== null) {
+    rest = rest.slice(0, slash.index);
+    bass = '/' + noteName((pitchOf(slash[1] ?? '') ?? 0) + semitones, flats);
+  }
+  return noteName(pitch + semitones, flats) + rest + bass;
+}
+
+/** The key a chart is written in: its `{key}`'s root, else its first chord's root. */
+function writtenKeyOf(chart: ParsedChart): string | undefined {
+  const fromMeta = chart.meta.key === undefined ? undefined : ROOT.exec(chart.meta.key)?.[0];
+  if (fromMeta !== undefined) return fromMeta;
+  for (const section of chart.sections)
+    for (const line of section.lines)
+      if (line.kind === 'lyrics')
+        for (const s of line.segments) if (s.chord !== undefined && isChord(s.chord)) return ROOT.exec(s.chord)?.[0];
+  return undefined;
+}
+
+function mapChords(chart: ParsedChart, map: (chord: string) => string): ParsedChart {
+  return {
+    ...chart,
+    sections: chart.sections.map((section) => ({
+      ...section,
+      lines: section.lines.map((line): ChartLine => {
+        if (line.kind === 'chorus-ref') return { ...line, chords: line.chords.map(map) };
+        if (line.kind !== 'lyrics') return line;
+        return {
+          kind: 'lyrics',
+          segments: line.segments.map((s) => (s.chord === undefined ? s : { ...s, chord: map(s.chord) })),
+        };
+      }),
+    })),
+  };
+}
+
+/** A chart as it is played: chords as fingered, with the capo and the keys they make. */
+export interface PlayedChart {
+  chart: ParsedChart;
+  /** Frets; 0 for no capo. */
+  capo: number;
+  /** The key the chart was written in (its `{key}`, else its first chord), if any. */
+  writtenKey?: string;
+  /** The key of the shapes fingered. */
+  shapesKey?: string;
+  /** The key that sounds: the shapes' key plus the capo. */
+  soundsKey?: string;
+}
+
+/**
+ * A chart in the key it's played in (CHD-3). `key` is the key that should
+ * sound (the item's current key); `capo` is the item's capo, else the chart's
+ * `{capo}`. The chords show the shapes fingered: `key` minus the capo,
+ * respelled for that key. With no `key`, the chart is shown as written.
+ */
+export function viewChart(
+  source: string,
+  options: { key?: string; capo?: number; tonality?: Tonality },
+): PlayedChart {
+  const parsed = parseChart(source);
+  const capo = options.capo ?? parsed.meta.capo ?? 0;
+  const writtenKey = writtenKeyOf(parsed);
+  const writtenPitch = writtenKey === undefined ? undefined : pitchOf(writtenKey);
+  const metaMinor = parsed.meta.key !== undefined && /^[A-G][#b]?m(?!aj)/.test(parsed.meta.key);
+  const tonality: Tonality = options.tonality ?? (metaMinor ? 'minor' : 'major');
+  if (writtenKey === undefined || writtenPitch === undefined) return { chart: parsed, capo };
+
+  const soundPitch = options.key === undefined ? undefined : pitchOf(options.key);
+  if (options.key === undefined || soundPitch === undefined) {
+    return {
+      chart: parsed,
+      capo,
+      writtenKey,
+      shapesKey: writtenKey,
+      soundsKey: keyName(writtenPitch + capo, tonality, usesFlats(writtenKey, tonality)),
+    };
+  }
+  const shapesPitch = soundPitch - capo;
+  const shapesKey =
+    capo === 0 ? options.key : keyName(shapesPitch, tonality, usesFlats(options.key, tonality));
+  const shift = mod12(shapesPitch - writtenPitch);
+  const flats = usesFlats(shapesKey, tonality);
+  return {
+    chart: shift === 0 ? parsed : mapChords(parsed, (c) => transposeChord(c, shift, flats)),
+    capo,
+    writtenKey,
+    shapesKey,
+    soundsKey: options.key,
+  };
+}
+
+/** "Capo 2 · shapes in G, sounds in A"; undefined with no capo. */
+export function capoLine(view: PlayedChart): string | undefined {
+  if (view.capo <= 0) return undefined;
+  if (view.shapesKey === undefined || view.soundsKey === undefined) return `Capo ${view.capo}`;
+  const show = (k: string) => k.replace(/#/g, '♯').replace(/b/g, '♭');
+  return `Capo ${view.capo} · shapes in ${show(view.shapesKey)}, sounds in ${show(view.soundsKey)}`;
+}

@@ -688,6 +688,8 @@ function RunningSession({
                   source={chart}
                   label={`Chart for ${item?.name ?? 'this item'}`}
                   controls={toggles}
+                  // CHD-3: in the key this entry is played in, with the song's capo.
+                  play={{ key: entryKey, capo: item?.chart?.capo, tonality: item?.tonality }}
                 />
               </div>
             )}

@@ -55,6 +55,8 @@ export type ScoreRef =
 export interface ItemChart {
   /** ChordPro; pasted chords over words is converted before it is stored. */
   source: string;
+  /** Capo fret for this song (CHD-3); 0 = none. Unset: the chart's own `{capo}`. */
+  capo?: number;
 }
 
 /** A problem spot's bars (NOT-6), 1-based and inclusive. */

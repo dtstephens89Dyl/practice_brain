@@ -116,3 +116,23 @@ describe("Chord charts: paste a chart (CHD-1)", () => {
     expect(within(row("Plain song")).queryByText("Chart")).toBeNull();
   });
 });
+
+describe("Chord charts: capo (CHD-3)", () => {
+  it("the capo picker is saved with the chart and shown in the preview", async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderSong("{key: G}\n[G]Morning [D]light");
+    await user.click(screen.getByRole("tab", { name: "Chart" }));
+    expect(screen.getByLabelText("Capo")).toHaveValue("");
+    await user.selectOptions(screen.getByLabelText("Capo"), "Fret 2");
+    expect(
+      screen.getByText("Capo 2 · shapes in G, sounds in A"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chart: { source: "{key: G}\n[G]Morning [D]light", capo: 2 },
+      }),
+      undefined,
+    );
+  });
+});
