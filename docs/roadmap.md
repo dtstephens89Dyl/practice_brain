@@ -18,6 +18,7 @@ Every story, with acceptance criteria and named tests, is in [user-stories-next.
 | **0.6 Problem spots** | Turn the bars that go wrong into their own items | NOT-6, NOT-7, NOT-8 | Research B |
 | **Added: PDF scores** | Sheet music that only exists as a PDF, on the stand | NOT-10 | Dylan's request, 2026-12-01 |
 | **0.7 Chord charts** | Play songs from a chord chart on the music stand | CHD-1, CHD-2, CHD-3, CHD-4, CHD-5, CHD-6 | Dylan's request, 2026-12-14 |
+| **Added: Focus view** | Blow the score, PDF or chord chart up to fill the screen in a session | NOT-12 | Dylan's request, 2026-12-15 |
 | **Later: Account and sync** | Sign in, and the same library on every device | ACC-1, ACC-2, ACC-3 | Feedback 3 |
 
 ### Why this order
@@ -29,7 +30,8 @@ Every story, with acceptance criteria and named tests, is in [user-stories-next.
 5. **0.6 is the biggest piece of notation work** (bar selection and looping in alphaTab). It comes last, so it lands on a stable data model.
 6. **NOT-10 (PDF scores)** was asked for after 0.6 and built on its own while other work was paused. It adds pdf.js (`pdfjs-dist`) next to alphaTab, and nothing else depends on it.
 7. **0.7 Chord charts** comes after the PDF score work (NOT-10) and before Account and sync. It adds one text field to items and no dependency, and the parser, transposer and diagram data live in core so a later mobile app reuses them.
-8. **Account and sync** waits for a go-ahead: it adds Supabase, which is in the approved stack as "later", and a hosted service with its own account. FND-6 covers the fear of losing data in the meantime.
+8. **NOT-12 (Focus view)** was asked for once 0.7 was built and is built on its own. It changes only the session screen (no core, data model or dependency change), so it slots in before Account and sync.
+9. **Account and sync** waits for a go-ahead: it adds Supabase, which is in the approved stack as "later", and a hosted service with its own account. FND-6 covers the fear of losing data in the meantime.
 
 ## How the feedback maps to stories
 

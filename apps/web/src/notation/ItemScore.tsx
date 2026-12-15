@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { useServices } from '../app/AppContext';
 import { LazyScoreView } from './LazyScoreView';
 import { PdfView } from './PdfView';
+import { SheetControls, type SheetFocus } from './SheetControls';
 import type { ScoreSource } from './ScoreView';
 import { generatedSource } from './generatedSource';
 
@@ -20,6 +21,7 @@ export function ItemScore({
   onBars,
   onBarCount,
   bars,
+  focus,
 }: {
   score: ScoreRef;
   label: string;
@@ -30,6 +32,8 @@ export function ItemScore({
   onBarCount?: (count: number) => void;
   /** NOT-7: show and loop only a spot's bars. */
   bars?: ComponentProps<typeof LazyScoreView>['bars'];
+  /** NOT-12: Focus's zoom, and the bar the controls move into. */
+  focus?: SheetFocus;
 }) {
   const { repositories } = useServices();
   const stored = score.kind === 'file' || score.kind === 'pdf';
@@ -54,7 +58,7 @@ export function ItemScore({
     source = { kind: 'bytes', data: loaded.data, track: score.track };
 
   const controlsRow =
-    controls === undefined ? null : <div className="score__controls">{controls}</div>;
+    controls === undefined ? null : <SheetControls focus={focus}>{controls}</SheetControls>;
   if (stored && loaded?.id === score.fileId && loaded.data === null) {
     return (
       <div className="score">
@@ -66,7 +70,7 @@ export function ItemScore({
   if (score.kind === 'pdf') {
     if (loaded?.id !== score.fileId || loaded.data === null)
       return <div className="score">{controlsRow}</div>;
-    return <PdfView data={loaded.data} label={label} controls={controls} />;
+    return <PdfView data={loaded.data} label={label} controls={controls} focus={focus} />;
   }
   if (source === undefined) return <div className="score">{controlsRow}</div>;
   return (
@@ -79,6 +83,7 @@ export function ItemScore({
       onBars={onBars}
       onBarCount={onBarCount}
       bars={bars}
+      focus={focus}
     />
   );
 }

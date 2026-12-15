@@ -574,3 +574,198 @@
   width: 72px;
   height: 90px;
 }
+
+/*
+ * NOT-12: Focus. The open sheet (score, PDF or chord chart) fills the window
+ * above one slim bar. The bar keeps the stand floor (22 px, 56 px keys with
+ * 16 px between them); it is shorter than the 96 px action keys on purpose,
+ * the design bible's one exception for Focus. Opening and closing is a cut.
+ */
+.session--focus {
+  z-index: 10;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.session--focus .session__top {
+  display: none;
+}
+
+.session--focus .session__main {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.session--focus .session__sheet {
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+}
+
+/* The controls row has moved into the bar: the score's own area takes all the height. */
+.session--focus .session__score .score {
+  display: flex;
+  flex-direction: column;
+}
+
+.session--focus .session__score .score__viewport {
+  flex: 1;
+}
+
+/* Only the sheet itself (and an open pencil note) shows in Focus. */
+.session--focus .session__sheet > :not(.session__score, .pencil-note__field) {
+  display: none;
+}
+
+.session--focus .session__actions {
+  justify-content: flex-start;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+}
+
+.session--focus .key {
+  min-height: 56px;
+  font-size: 22px;
+}
+
+.session--focus .action {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 var(--space-4);
+}
+
+.focus-bar__exit {
+  flex: none;
+  white-space: nowrap;
+}
+
+.focus-bar__item {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.focus-bar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 28px/1.2 var(--font-names);
+}
+
+.focus-bar__key {
+  flex: none;
+  font: 500 22px/1.2 var(--font-numbers);
+}
+
+.focus-bar__timer {
+  position: relative;
+  flex: none;
+}
+
+.focus-bar__timer .timer {
+  display: block;
+  font-size: 40px;
+}
+
+.focus-bar__timer .paused-mark {
+  font-size: 32px;
+  white-space: nowrap;
+}
+
+.focus-bar__tempo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.focus-bar__tempo .nudge {
+  min-width: 56px;
+  min-height: 56px;
+  font-size: 22px;
+}
+
+.focus-bar__bpm {
+  font: 500 32px/1 var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.focus-bar__unit {
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+
+.focus-bar__sheet {
+  display: flex;
+  flex: none;
+}
+
+.focus-bar__sheet[hidden] {
+  display: none;
+}
+
+.focus-bar__sheet .score__controls {
+  gap: var(--space-2);
+}
+
+.focus-bar__sheet .score__controls > .key,
+.focus-bar__sheet .score__zoom .key,
+.focus-bar__sheet .chart__pages .key,
+.focus-bar__sheet .chart__speed .key {
+  min-width: 56px;
+  padding: 0 var(--space-3);
+}
+
+.focus-bar__sheet .score__zoom-level,
+.focus-bar__sheet .score__note {
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+/* The bar already shows the tempo at stand size. */
+.focus-bar__sheet .score__tempo {
+  display: none;
+}
+
+/*
+ * The bar keeps the sheet's own words (page, zoom, "PDF: no playback") and
+ * the keys a player taps. Diagrams, Autoscroll and the page arrows stay on
+ * their keys (D, A, ↑ / ↓) so the bar fits a laptop on one line.
+ */
+.focus-bar__sheet .chart__diagrams-toggle,
+.focus-bar__sheet .chart__autoscroll,
+.focus-bar__sheet .chart__pages > .key {
+  display: none;
+}
+
+/* Paused dims the sheet and the timer; the bar's keys stay readable. */
+.session--focus.session--paused .session__actions {
+  opacity: 1;
+}
+
+/* A laptop-width bar keeps every key: the words that the keys repeat give way first. */
+@media (max-width: 1279px) {
+  .focus-bar__unit,
+  .focus-bar__exit-more,
+  .focus-bar__key,
+  .focus-bar__sheet .score__zoom-level {
+    display: none;
+  }
+
+  .session--focus .action,
+  .focus-bar__exit {
+    padding: 0 var(--space-3);
+  }
+
+  .focus-bar__timer .timer {
+    font-size: 36px;
+  }
+}

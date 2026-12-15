@@ -16,13 +16,8 @@ import {
 } from "react";
 import { ChordStrip } from "./ChordStrip";
 import { ZoomControl } from "../notation/ZoomControl";
-import {
-  CHART_ZOOM_KEY,
-  readZoom,
-  stepZoom,
-  writeZoom,
-  type ScoreZoom,
-} from "../notation/zoom";
+import { CHART_ZOOM_KEY, useSheetZoom } from "../notation/zoom";
+import { SheetControls, type SheetFocus } from "../notation/SheetControls";
 import { ChartView } from "./ChartView";
 
 /** CHD-4: whether the diagram strip shows, remembered on this device. */
@@ -115,6 +110,7 @@ export function SessionChart({
   voicings,
   onVoicing,
   autoscroll,
+  focus,
 }: {
   source: string;
   label: string;
@@ -135,6 +131,8 @@ export function SessionChart({
     speed: number;
     onSpeed: (direction: 1 | -1) => void;
   };
+  /** NOT-12: Focus's zoom, and the bar the controls move into. */
+  focus?: SheetFocus;
 }) {
   const [diagrams, setDiagrams] = useState(readDiagrams);
   const { key, capo, tonality } = play ?? {};
@@ -147,7 +145,11 @@ export function SessionChart({
     writeDiagrams(!diagrams);
     setDiagrams(!diagrams);
   }
-  const [zoom, setZoom] = useState<ScoreZoom>(() => readZoom(CHART_ZOOM_KEY));
+  const {
+    zoom,
+    steps,
+    change: onZoom,
+  } = useSheetZoom(CHART_ZOOM_KEY, focus?.on);
   const [pages, setPages] = useState<Pages>({ index: 0, count: 1 });
   const scrolling = autoscroll?.on === true;
   const [flow, setFlow] = useState<Flow>("pages");
@@ -159,13 +161,26 @@ export function SessionChart({
     if (area.current !== null) setPages(measure(area.current, flow));
   }, [flow]);
 
+  /** NOT-12: the first line on the page being read, kept through a reflow. */
+  const reading = useRef<HTMLElement>(undefined);
+
   useLayoutEffect(() => {
     const el = area.current;
     if (el === null) return;
-    // A zoom or resize reflows the columns: go back to the first page.
+    // A zoom or resize (opening Focus, say) reflows the columns: turn to the
+    // page that now holds the line being read, or the first page.
     // A scrolling chart keeps its place.
     const reset = () => {
-      if (flow === "pages") el.scrollLeft = 0;
+      if (flow === "pages") {
+        el.scrollLeft = 0;
+        const line = reading.current;
+        const step = pitch(el, flow);
+        if (line !== undefined && el.contains(line) && step > 0) {
+          const offset =
+            line.getBoundingClientRect().left - el.getBoundingClientRect().left;
+          el.scrollLeft = Math.max(0, Math.floor(offset / step + 0.01)) * step;
+        }
+      }
       update();
     };
     reset();
@@ -254,14 +269,9 @@ export function SessionChart({
       const { index, count } = measure(el, flow);
       const next = Math.max(0, Math.min(count - 1, index + direction));
       el.scrollLeft = next * pitch(el, flow);
+      reading.current = firstInView(el);
     }
     update();
-  }
-
-  function onZoom(direction: 1 | -1) {
-    const next = stepZoom(zoom, direction);
-    writeZoom(next, CHART_ZOOM_KEY);
-    setZoom(next);
   }
 
   return (
@@ -269,7 +279,7 @@ export function SessionChart({
       className="chart-session"
       style={{ "--chart-zoom": String(zoom / 100) } as CSSProperties}
     >
-      <div className="score__controls">
+      <SheetControls focus={focus}>
         {controls}
         {chords.length > 0 && (
           <button
@@ -281,7 +291,7 @@ export function SessionChart({
             Diagrams
           </button>
         )}
-        <ZoomControl zoom={zoom} onZoom={onZoom} />
+        <ZoomControl zoom={zoom} onZoom={onZoom} steps={steps} />
         {autoscroll !== undefined && (
           <button
             type="button"
@@ -340,7 +350,7 @@ export function SessionChart({
             </button>
           </span>
         )}
-      </div>
+      </SheetControls>
       <div
         className={
           flow === "scroll"
