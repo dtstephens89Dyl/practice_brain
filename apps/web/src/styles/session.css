@@ -501,3 +501,66 @@
   font-size: 22px;
   margin-bottom: var(--space-3);
 }
+
+/* CHD-4: a diagram for each chord in the song, above the chart. */
+.diagrams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.diagram {
+  break-inside: avoid;
+}
+
+.diagram,
+.diagram__key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink);
+}
+
+.diagram__key {
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-key);
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagram__key:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.diagram__name {
+  font: 700 28px/1 var(--font-interface);
+}
+
+.diagram__shape {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.diagram__fret,
+.diagram__bass,
+.diagram__none {
+  font: 500 22px/1.2 var(--font-interface);
+  color: var(--ink-soft);
+}
+
+.diagram__fret {
+  margin-top: 40px;
+}
+
+.diagram__shape svg {
+  width: 72px;
+  height: 90px;
+}

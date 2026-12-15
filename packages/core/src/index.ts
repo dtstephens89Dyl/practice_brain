@@ -39,3 +39,4 @@ export * from './memory';
 export * from './review';
 export * from './filters';
 export * from './chart';
+export * from './chordDiagrams';

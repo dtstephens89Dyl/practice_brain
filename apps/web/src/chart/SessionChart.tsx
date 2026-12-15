@@ -1,7 +1,36 @@
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { chartChords, viewChart } from '@practice-brain/core';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { ChordStrip } from './ChordStrip';
 import { ZoomControl } from '../notation/ZoomControl';
 import { CHART_ZOOM_KEY, readZoom, stepZoom, writeZoom, type ScoreZoom } from '../notation/zoom';
 import { ChartView } from './ChartView';
+
+/** CHD-4: whether the diagram strip shows, remembered on this device. */
+export const CHART_DIAGRAMS_KEY = 'practice-brain:chart-diagrams';
+
+function readDiagrams(): boolean {
+  try {
+    return localStorage.getItem(CHART_DIAGRAMS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function writeDiagrams(on: boolean): void {
+  try {
+    localStorage.setItem(CHART_DIAGRAMS_KEY, on ? 'on' : 'off');
+  } catch {
+    // Blocked storage: the choice just isn't remembered.
+  }
+}
 
 interface Pages {
   index: number;
@@ -35,6 +64,8 @@ export function SessionChart({
   label,
   controls,
   play,
+  voicings,
+  onVoicing,
 }: {
   source: string;
   label: string;
@@ -42,7 +73,21 @@ export function SessionChart({
   play?: { key?: string; capo?: number; tonality?: 'major' | 'minor' };
   /** Keys shown first on the chart's row (the Chart and Score toggles). */
   controls?: ReactNode;
+  /** CHD-4: the song's chosen voicings, and saving a new choice. */
+  voicings?: Readonly<Record<string, number>>;
+  onVoicing?: (chord: string, voicing: number) => void;
 }) {
+  const [diagrams, setDiagrams] = useState(readDiagrams);
+  const { key, capo, tonality } = play ?? {};
+  /** The chords as fingered (after transpose and capo), once each, in order. */
+  const chords = useMemo(
+    () => chartChords(viewChart(source, { key, capo, tonality }).chart),
+    [source, key, capo, tonality],
+  );
+  function toggleDiagrams() {
+    writeDiagrams(!diagrams);
+    setDiagrams(!diagrams);
+  }
   const [zoom, setZoom] = useState<ScoreZoom>(() => readZoom(CHART_ZOOM_KEY));
   const [pages, setPages] = useState<Pages>({ index: 0, count: 1 });
   const area = useRef<HTMLDivElement>(null);
@@ -64,7 +109,7 @@ export function SessionChart({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [zoom, source, update]);
+  }, [zoom, source, update, diagrams]);
 
   function turn(direction: 1 | -1) {
     const el = area.current;
@@ -85,6 +130,16 @@ export function SessionChart({
     <div className="chart-session" style={{ '--chart-zoom': String(zoom / 100) } as CSSProperties}>
       <div className="score__controls">
         {controls}
+        {chords.length > 0 && (
+          <button
+            type="button"
+            className="key key--quiet chart__diagrams-toggle"
+            aria-pressed={diagrams}
+            onClick={toggleDiagrams}
+          >
+            Diagrams
+          </button>
+        )}
         <ZoomControl zoom={zoom} onZoom={onZoom} />
         {pages.count > 1 && (
           <span className="chart__pages">
@@ -113,6 +168,8 @@ export function SessionChart({
         )}
       </div>
       <div className="chart__viewport" ref={area}>
+        {/* The diagrams open the chart's first page and flow into pages with it, so none is cut off. */}
+        {diagrams && <ChordStrip chords={chords} voicings={voicings} onVoicing={onVoicing} />}
         <ChartView source={source} label={label} play={play} />
       </div>
     </div>
